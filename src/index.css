@@ -15,6 +15,7 @@
 @layer components {
   .page { @apply mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6; }
   .card { @apply rounded-2xl border border-linen/10 bg-tent p-5; }
+  .hud { @apply rounded-2xl border border-linen/15 bg-ink/90 text-linen; }
   .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-scroll-400 px-4 py-2 font-semibold text-ink transition-colors hover:bg-scroll-300 disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-quiet { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-linen/25 px-4 py-2 font-medium text-linen transition-colors hover:bg-linen/10 disabled:opacity-50; }
   .field { @apply w-full rounded-xl border border-linen/25 bg-ink px-3 py-2.5 text-base text-linen placeholder-linen/50; }
