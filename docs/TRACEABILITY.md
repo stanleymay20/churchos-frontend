@@ -42,13 +42,14 @@ Counts, not percentages, because nobody could check a percentage.
 |---|---|---|
 | Historical recovery | Every repository, Drive and Gmail searched; 6 concepts traced | 2025 ChatGPT chats; 10 names still unverified |
 | Engineering | Front and back end build, run and pass tests | Backend deployed |
-| Biblical education | 1 episode, 1 lesson and 5 studies at 4 levels, 316 verses held | Review by a theologian |
+| Biblical education | 1 episode, 1 lesson and 5 studies at 4 levels, 317 verses held | Review by a theologian |
+| Historical evidence | 8 objects with sources, shown in the scene; developer review written | Review by an archaeologist; the tabernacle's furnishings |
 | Spiritual formation | Memory, meditation prompts, practice steps | Saved reflection, pathways, any trial with people |
 | Interface | One design in scene, lesson, phone and projector | Testing with users |
 | AR | iPhone file, Android code | Any phone |
 | VR | Works in an emulator | Any headset; speed |
 | MR | Anchor code | Any device |
-| Digital humans | Four people with bodies, walking, voices and routines | Separate finger movement, toes, finer skin, animals |
+| Digital humans | Four people with bodies, walking, voices and routines | Separate finger movement, toes, finer skin |
 | Security | 4 problems found and fixed today | Separate churches, export and deletion, outside test |
 | Infrastructure | Website preview | Sign-in, database, backups, domain |
 | Release readiness | 1 of 7 gates | See ROADMAP_AND_BLOCKERS |

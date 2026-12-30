@@ -107,7 +107,7 @@
  {
   "id": "reveal",
   "who": "weaver",
-  "text": "There. Blue, purple and scarlet. And that is only this morning's.",
+  "text": "There. Blue, purple and scarlet. People kept bringing it, morning after morning.",
   "references": [
    "Exodus 35:25",
    "Exodus 36:3"
@@ -151,11 +151,6 @@
   "text": "Back again? Good. I will keep working, if you do not mind."
  },
  {
-  "id": "gift",
-  "who": "weaver",
-  "text": "For me? Not for the sanctuary? Then yes. Thank you, friend."
- },
- {
   "id": "store",
   "who": "guide",
   "text": "This is where it all ends up. Go on. Look."
@@ -178,7 +173,7 @@
  {
   "id": "building",
   "who": "guide",
-  "text": "A sanctuary, so that God could dwell among them. It will not be finished today. But I can show you how it looked, some months from now.",
+  "text": "A sanctuary, so that God could dwell among them. It will not be finished today. But I can show you how it looked, when the work was done.",
   "references": [
    "Exodus 25:8-9"
   ],
@@ -209,7 +204,7 @@
  {
   "id": "months",
   "who": "guide",
-  "text": "Months have passed. It is the first month of the second year, and the work is done.",
+  "text": "Time has passed, and the work is finished. The text says that the tabernacle was raised up in the first month of the second year.",
   "references": [
    "Exodus 40:17"
   ]
@@ -217,9 +212,9 @@
  {
   "id": "look",
   "who": "guide",
-  "text": "Look for her thread. Blue, purple and scarlet, in the gate.",
+  "text": "Do you recognise the colours from the workshop? Look at the gate.",
   "references": [
-   "Exodus 27:16"
+   "Exodus 27:13-16"
   ]
  },
  {
@@ -238,8 +233,9 @@
  {
   "id": "goin",
   "who": "guide",
-  "text": "Go in, if you wish. You are here to learn. In those days, most people came no further than the court.",
+  "text": "Go in, if you wish. You are here to learn. Then, only priests served inside. And behind the veil, only the high priest, once a year.",
   "references": [
+   "Hebrews 9:6-7",
    "Leviticus 16:2"
   ]
  },
@@ -274,6 +270,7 @@
   "text": "Acacia wood. It is hard, and it lasts. They used it for the boards, the tables and the ark.",
   "references": [
    "Exodus 25:10",
+   "Exodus 25:23-24",
    "Exodus 26:15"
   ]
  },
@@ -377,6 +374,139 @@
   "text": "Then be still for a moment. Tell God what you are holding, and ask him what he would have you do with it.",
   "question": "Can I stop and pray?",
   "words": "pray prayer quiet still silence worship"
+ },
+ {
+  "id": "ate",
+  "who": "weaver",
+  "text": "Have you eaten today?"
+ },
+ {
+  "id": "ate2",
+  "who": "guide",
+  "text": "After this."
+ },
+ {
+  "id": "ate3",
+  "who": "weaver",
+  "text": "You said that yesterday."
+ },
+ {
+  "id": "sang",
+  "who": "weaver",
+  "text": "You were singing last night, Shemer."
+ },
+ {
+  "id": "sang2",
+  "who": "smith",
+  "text": "I was asleep."
+ },
+ {
+  "id": "sang3",
+  "who": "weaver",
+  "text": "You were singing."
+ },
+ {
+  "id": "rows",
+  "who": "guide",
+  "text": "How many more rows?"
+ },
+ {
+  "id": "rows2",
+  "who": "weaver",
+  "text": "As many as it takes. Do not count them for me."
+ },
+ {
+  "id": "green",
+  "who": "smith",
+  "text": "This wood is green."
+ },
+ {
+  "id": "green2",
+  "who": "guide",
+  "text": "It is the wood we have."
+ },
+ {
+  "id": "goaty",
+  "who": "weaver",
+  "text": "The goat! It has my thread!"
+ },
+ {
+  "id": "goatyou",
+  "who": "weaver",
+  "text": "Thank you. Thread is not breakfast."
+ },
+ {
+  "id": "goatme",
+  "who": "weaver",
+  "text": "Out! Go and eat something that grows."
+ },
+ {
+  "id": "w_name",
+  "who": "weaver",
+  "text": "Adah. He is Hanan, and the quiet one with the hammer is Shemer.",
+  "question": "What is your name?",
+  "words": "name names called call who"
+ },
+ {
+  "id": "w_hanan",
+  "who": "weaver",
+  "text": "Since the first week. He carries everything, and forgets nothing, except to eat.",
+  "question": "Have you worked with Hanan long?",
+  "words": "hanan him helper long friend know together"
+ },
+ {
+  "id": "g_adah",
+  "who": "guide",
+  "text": "She has the best hands in the camp, and she knows it. She taught me to tie a knot that holds.",
+  "question": "What is Adah like?",
+  "words": "adah she her craftswoman woman like"
+ },
+ {
+  "id": "s_doing",
+  "who": "smith",
+  "text": "A bowl, for the altar. I heat it, I strike it, and I heat it again.",
+  "references": [
+   "Exodus 27:3"
+  ],
+  "question": "What are you making?",
+  "words": "making make doing bowl bronze work metal"
+ },
+ {
+  "id": "s_help",
+  "who": "smith",
+  "text": "You can. Bring some wood from the pile, and lay it on the fire.",
+  "question": "Can I help?",
+  "words": "help carry bring assist"
+ },
+ {
+  "id": "s_thanks",
+  "who": "smith",
+  "text": "That was kind. Stand back now, and watch it catch."
+ },
+ {
+  "id": "still",
+  "who": "weaver",
+  "text": "Still no, and still with thanks. We have been told to stop, and there is enough.",
+  "references": [
+   "Exodus 36:6-7"
+  ]
+ },
+ {
+  "id": "show",
+  "who": "weaver",
+  "text": "Watch my hands. I draw the fibres out thin. The spindle turns, and the twist holds them together. Then I wind it on, and begin again.",
+  "references": [
+   "Exodus 35:25"
+  ],
+  "question": "Can you show me?",
+  "words": "show demonstrate watch how teach learn see"
+ },
+ {
+  "id": "dye",
+  "who": "weaver",
+  "text": "An insect that lives on oak trees. Dried, and crushed. You would not think it, to look at one.",
+  "question": "What makes it red?",
+  "words": "red scarlet dye colour colouring insect made"
  },
  {
   "id": "q_unknown",

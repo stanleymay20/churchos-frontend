@@ -16,5 +16,6 @@
 | Staging, release, backup and restore | [DEPLOYMENT_AND_RECOVERY](DEPLOYMENT_AND_RECOVERY.md) |
 | Learning together online | [SHARED_EXPERIENCES](SHARED_EXPERIENCES.md) |
 | Order of work, blockers, release gate | [ROADMAP_AND_BLOCKERS](ROADMAP_AND_BLOCKERS.md) |
+| What the workshop and tabernacle rest on, what was corrected, what is still doubtful | [HISTORICAL_REVIEW](HISTORICAL_REVIEW.md) |
 | Scripture handling and review questions | [THEOLOGICAL_INTEGRITY](THEOLOGICAL_INTEGRITY.md) |
 | Where every asset came from | [ASSET_LICENSING](ASSET_LICENSING.md) |

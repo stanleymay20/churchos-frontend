@@ -22,6 +22,8 @@ test('the world is really drawn, and carries on for two minutes with nobody touc
   const after = await state(page), did = await log(page);
   expect([after.visitor.x, after.visitor.z]).toEqual([before.visitor.x, before.visitor.z]); expect(walked).toBeGreaterThan(40);
   expect(acts.weaver.has('spin') && acts.weaver.has('cloth')).toBe(true); expect(acts.smith.has('hammer')).toBe(true); expect(acts.elder.has('carry')).toBe(true); expect(did).toContain('guide puts down coil1'); expect(did).toContain('guide feeds the fire');
+  // They speak to each other, and things happen that nobody asked for
+  expect(did.filter(x => x.startsWith('says')).length).toBeGreaterThan(6); expect(did).toContain('the goat is chased off by the weaver'); expect(did).toContain('says herald: cry');
   expect(problems).toEqual([]);
 });
 test('the whole story, starting with the craftswoman, with the sound off', async ({ page }) => {
@@ -32,17 +34,26 @@ test('the whole story, starting with the craftswoman, with the sound off', async
   await expect(page.locator('[aria-live=polite]').getByText("We've been asked to stop collecting.")).toBeVisible(); expect((await state(page)).things.filter((t: any) => t.id === 'scarlet')).toHaveLength(1); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
   await run(page, 10); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.4, -1.6); s.look(1.05, -0.2); }); await run(page, 30);
   const s = await state(page); expect(s.uncovered).toBe(true); expect(s.memory.seenStore).toBe(true); expect(s.memory.said).toContain('explain');
-  await page.getByRole('button', { name: 'Put it down' }).click(); await page.evaluate(() => (window as any).__story.ask('building')); const go = page.getByRole('button', { name: 'See it finished, months later' }); for (let i = 0; i < 30 && !(await go.isVisible()); i++) await run(page, 1); await expect(go).toBeVisible(); // he has to finish speaking first
-  await go.click(); await expect(page.getByText('Some months later.')).toBeVisible(); await run(page, 1.5); await expect.poll(async () => (await state(page)).place).toBe('sanctuary'); await expect(page.getByText('Some months later.')).toBeVisible(); await run(page, 4); await expect(page.getByText('Some months later.')).toBeHidden(); // the card stays long enough to read
+  await page.getByRole('button', { name: 'Put it down' }).click(); await page.evaluate(() => (window as any).__story.ask('building')); const go = page.getByRole('button', { name: 'See the finished work' }); for (let i = 0; i < 30 && !(await go.isVisible()); i++) await run(page, 1); await expect(go).toBeVisible(); // he has to finish speaking first
+  await go.click(); await expect(page.getByText('Later, when the work was completed')).toBeVisible(); await run(page, 1.5); await expect.poll(async () => (await state(page)).place).toBe('sanctuary'); await expect(page.getByText('Later, when the work was completed')).toBeVisible(); await run(page, 4); await expect(page.getByText('Later, when the work was completed')).toBeHidden(); // the card stays long enough to read
   await run(page, 9); expect(await colours(page)).toBeGreaterThan(40); expect((await log(page)).some(x => x === 'says guide: months')).toBe(true); expect((await state(page)).people.weaver.visible).toBe(false);
   await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'Scripture', exact: true }).click(); await expect(page.getByText('Exodus 36:3-7, World English Bible')).toBeVisible();
+});
+test('evidence beside the object, asking again never works, and she shows how thread is made', async ({ page }) => {
+  await enter(page); await page.evaluate(() => { const s = (window as any).__story; s.put(3.4, 3.2); s.look(1.0, -0.5); }); await run(page, 1); await page.getByRole('button', { name: 'Pick up: Scarlet thread' }).click(); await run(page, 1);
+  await page.getByRole('button', { name: 'Evidence', exact: true }).first().click(); const card = page.getByRole('region', { name: 'Evidence: Scarlet thread' }); await expect(card.getByText('Compared with finds elsewhere').first()).toBeVisible(); await expect(card.getByText('Our own choice')).toBeVisible();
+  await page.getByRole('button', { name: 'Close the evidence' }).click(); await expect(card).toHaveCount(0);
+  await stand(page, 'weaver'); await page.evaluate(() => (window as any).__story.ask('explain')); await run(page, 20);
+  for (let k = 0; k < 3; k++) { await page.evaluate(() => (window as any).__story.offer()); await run(page, 14); }
+  const did = await log(page); expect(did.some(x => /says weaver: (decline|still)/.test(x))).toBe(true); expect(did.some(x => /gift/.test(x))).toBe(false); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
+  await stand(page, 'weaver'); await page.evaluate(() => (window as any).__story.ask('show')); for (let i = 0; i < 12 && (await state(page)).voice !== 'show'; i++) await run(page, 1); expect((await state(page)).voice).toBe('show');
 });
 test('finding the store alone first, interrupting, leaving and coming back', async ({ page }) => {
   await enter(page); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.8, -1.0); s.look(1.1, -0.2); }); await run(page, 26);
   let did = await log(page); expect(did).toContain('visitor finds the store'); expect(did).toContain('says guide: found');
   await stand(page, 'guide'); await run(page, 1); await page.evaluate(() => (window as any).__story.ask('q_leads')); for (let i = 0; i < 12 && (await state(page)).voice !== 'q_leads'; i++) await run(page, 1); expect((await state(page)).voice).toBe('q_leads'); await page.evaluate(() => (window as any).__story.ask('written')); await run(page, 1);
   did = await log(page); expect(did).toContain('interrupted q_leads'); expect((await state(page)).voice).not.toBe('q_leads');
-  await stand(page, 'weaver'); await run(page, 12); await page.evaluate(() => (window as any).__story.put(26, 1)); await run(page, 30); await stand(page, 'weaver'); await run(page, 3); expect(await log(page)).toContain('says weaver: w_back');
+  await stand(page, 'weaver'); await run(page, 12); await page.evaluate(() => (window as any).__story.put(26, 1)); await run(page, 30); await stand(page, 'weaver'); for (let i = 0; i < 15 && !(await log(page)).includes('says weaver: w_back'); i++) { if (i % 5 === 4) await stand(page, 'weaver'); await run(page, 1); } expect(await log(page), 'she may be walking, so the visitor goes to her').toContain('says weaver: w_back');
   await page.evaluate(() => (window as any).__story.replay()); await run(page, 1); const s = await state(page); expect(s.memory.met).toEqual([]); expect(s.things.every((t: any) => t.holder === null || t.holder === 'guide' || t.holder === 'elder')).toBe(true);
 });
 test('keyboard and touch both work, pause stops everything, and nothing needs the panels', async ({ page }) => {
@@ -74,4 +85,15 @@ test('VR and AR start, hold the right size, and give the world back', async ({ p
   await menu('Workshop on your table (AR)'); await expect.poll(async () => (await state(page)).mode).toBe('ar'); expect((await state(page)).scale).toBe(0.05); expect((await state(page)).landVisible).toBe(false);
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Smaller' }).click(); await page.getByRole('button', { name: 'Life size' }).click(); expect((await state(page)).scale).toBe(1);
   await end(); await expect.poll(async () => (await state(page)).mode).toBe('none'); const s = await state(page); expect([s.scale, s.landVisible, s.placeVisible]).toEqual([1, true, true]); await expect(page.getByRole('button', { name: 'Menu' })).toBeEnabled();
+});
+
+test('optional things to do: feed the fire, and chase off the goat', async ({ page }) => {
+  await enter(page); await run(page, 14); await stand(page, 'smith'); await run(page, 9);
+  await page.getByRole('button', { name: 'Can I help?' }).click(); await run(page, 7);
+  await page.evaluate(() => { const s = (window as any).__story, w = s.state().things.find((t: any) => t.id === 'wood').at; s.put(w[0] - 0.6, w[2] + 1.3); s.look(Math.atan2(-0.6, 1.3), -0.4); }); await run(page, 1);
+  await page.getByRole('button', { name: 'Pick up: Firewood' }).click(); await stand(page, 'smith'); await run(page, 1);
+  await page.getByRole('button', { name: 'Lay it on the fire' }).click(); await run(page, 6); let s = await state(page); expect(s.memory.fed).toBe(true); expect(s.memory.said).toContain('s_thanks'); expect(s.things.find((t: any) => t.id === 'wood').holder).toBeNull();
+  await page.evaluate(() => (window as any).__story.put(9, 5.4)); for (let i = 0; i < 80 && s.goat.doing !== 'eating'; i++) { await run(page, 1); s = await state(page); }
+  await page.evaluate(() => { const e = (window as any).__story, g = e.state().goat; e.put(g.x + 1.2, g.z + 0.6); }); for (let i = 0; i < 25 && !s.memory.said.includes('goatyou'); i++) { await run(page, 1); s = await state(page); } expect(s.memory.goat).toBe('visitor'); expect(s.memory.said).toContain('goatyou');
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'The people here' }).click(); await expect(page.getByText('None of them is in the Bible')).toBeVisible();
 });

@@ -12,7 +12,7 @@ VOICES = {'guide': (26, 0.9), 'weaver': (21, 0.88), 'smith': (27, 0.95), 'herald
 EXTRA = {'bezalel': 'b ˈ ɛ z ə l ɛ l', 'oholiab': 'ə h ˈ Q l i æ b', 'brooches': 'b ɹ ˈ Q ʧ ɪ z',
          'measurements': 'm ˈ ɛ ʒ ə m ə n t s', 'altars': 'ˈ ɔː l t ə z',
          'christians': 'k ɹ ˈ ɪ s ʧ ᵊ n z', 'craftsmen': 'k ɹ ˈ ɑ ː f t s m ə n', 'curtains': 'k ˈ ɜ ː t ᵊ n z', "goats'": 'ɡ ˈ Q t s', 'lasts': 'l ˈ ɑ ː s t s',
-         'lived': 'l ˈ ɪ v d', 'live': 'l ˈ ɪ v', 'makes': 'm ˈ A k s', 'paul': 'p ˈ ɔ ː l', 'fibres': 'f ˈ I b ə z', "priests'": 'p ɹ ˈ i ː s t s', 'asked': 'ˈ ɑ ː s k t', 'baskets': 'b ˈ ɑ ː s k ɪ t s', 'garments': 'ɡ ˈ ɑ ː m ə n t s', "morning's": 'm ˈ ɔ ː n ɪ ŋ z', 'passed': 'p ˈ ɑ ː s t', 'announced': 'ə n ˈ W n s t', 'collecting': 'k ə l ˈ ɛ k t ɪ ŋ'}
+         'lived': 'l ˈ ɪ v d', 'live': 'l ˈ ɪ v', 'makes': 'm ˈ A k s', 'paul': 'p ˈ ɔ ː l', 'fibres': 'f ˈ I b ə z', "priests'": 'p ɹ ˈ i ː s t s', 'asked': 'ˈ ɑ ː s k t', 'baskets': 'b ˈ ɑ ː s k ɪ t s', 'garments': 'ɡ ˈ ɑ ː m ə n t s', "morning's": 'm ˈ ɔ ː n ɪ ŋ z', 'passed': 'p ˈ ɑ ː s t', 'announced': 'ə n ˈ W n s t', 'adah': 'ˈ A d ə', 'hanan': 'h ˈ A n ə n', 'shemer': 'ʃ ˈ i ː m ə', 'carries': 'k ˈ a ɹ ɪ z', 'collecting': 'k ə l ˈ ɛ k t ɪ ŋ'}
 known = (model/'lexicon-gb-en.txt').read_text()
 altar = next(l.split(' ', 1)[1] for l in known.splitlines() if l.startswith('altar '))
 EXTRA['altars'] = altar + ' z'

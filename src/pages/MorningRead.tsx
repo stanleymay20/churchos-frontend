@@ -5,11 +5,12 @@ import { line, NAME } from '../story/story';
 
 const SCENES: { title: string; setting: string; ids: string[]; read?: string[] }[] = [
   { title: 'Arrival', setting: 'You stand at the edge of a camp below a mountain. Smoke rises. A woman spins scarlet thread under a goat-hair awning. A man crosses in front of you with a coil of cord. He sees you, and smiles.', ids: ['intro', 'come'] },
-  { title: 'The workshop', setting: 'He sets the cord on a bench among tools, linen and a dish of gold rings.', ids: ['where', 'once', 'twice', 'w_hello', 'spinning', 'colours'] },
+  { title: 'The workshop', setting: 'He sets the cord on a bench among tools, linen and a dish of gold rings.', ids: ['where', 'once', 'twice', 'w_hello', 'spinning', 'show', 'dye', 'colours'] },
   { title: 'The gift she will not take', setting: 'You pick up a bundle of scarlet thread and hold it out to her. She raises her hand gently and shakes her head, smiling.', ids: ['side', 'decline', 'decline2'] },
-  { title: 'Behind the loom', setting: 'She draws back a heavy cloth. Fourteen baskets stand beneath it, heaped so high that the thread has spilled onto the sand.', ids: ['reveal', 'explain', 'told', 'written'], read: ['Exodus 36:3-7'] },
+  { title: 'Behind the loom', setting: 'She draws back a heavy cloth. Fourteen baskets stand beneath it, heaped so high that the thread has spilled onto the sand.', ids: ['reveal', 'explain', 'still', 'told', 'written'], read: ['Exodus 36:3-7'] },
+  { title: 'Small things', setting: 'The people here are not waiting for you. They tease each other. A goat comes for the blue thread, and Adah chases it out. Shemer needs wood for his fire.', ids: ['ate', 'ate2', 'ate3', 'sang', 'sang2', 'sang3', 'goaty', 'goatme', 's_doing', 's_help', 's_thanks'] },
   { title: 'What they were building', setting: 'You ask what it was all for.', ids: ['building', 'q_leads', 'next'] },
-  { title: 'Months later', setting: 'Time has passed. The gate stands in front of you, and in it are the colours you held.', ids: ['months', 'look', 'meaning', 'reading', 'goin', 'q_jesus'], read: ['Exodus 25:8-9', 'John 1:14'] },
+  { title: 'When the work was completed', setting: 'Time has passed. The gate stands in front of you, and in it are the colours you held.', ids: ['months', 'look', 'meaning', 'reading', 'goin', 'q_jesus'], read: ['Exodus 25:8-9', 'John 1:14'] },
 ];
 const MorningRead: React.FC = () => (
   <div className="page"><article className="max-w-3xl"><p className="text-scroll-300">To read. This is not the 3D episode.</p><h1 className="mt-1 text-3xl">The Morning They Said Enough</h1><p className="mt-2 text-linen/90">The people and their conversation are invented. The gifts, and the order to stop, are in Exodus 36:3-7.</p>

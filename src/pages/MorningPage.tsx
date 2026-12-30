@@ -3,12 +3,15 @@ import { Link } from 'react-router';
 import { ArrowLeft, Menu, Minus, Pause, Play, Plus, Subtitles, Volume2, VolumeX, X } from 'lucide-react';
 import { Scripture } from '../components/Scripture';
 import type { StoryEngine, View } from '../story/engine';
+import { EvidenceCard, EvidenceList } from '../components/EvidenceCard';
+import { forThing } from '../evidence/evidence';
+import { characters } from '../story/characters';
 import { NAME } from '../story/story';
 
 declare global { interface Window { __story?: StoryEngine } }
-const EMPTY: View = { caption: null, near: null, ask: [], holding: null, inspecting: false, canOffer: null, look: null, canOpen: false, canGo: false, place: 'camp', session: 'none', third: false };
+const EMPTY: View = { caption: null, near: null, ask: [], holding: null, inspecting: false, canOffer: null, look: null, canOpen: false, canGo: false, canFeed: false, atGate: false, place: 'camp', session: 'none', third: false };
 const REFLECT = ['What ability has God given you that could serve someone else?', 'Whose contribution have you overlooked?', 'How can a community practise generosity without pressure?', 'What does it mean to draw near to God?', 'How could you encourage someone this week?'];
-type Sheet = null | 'menu' | 'help' | 'scripture' | 'reflect' | 'study';
+type Sheet = null | 'evidence' | 'people' | 'menu' | 'help' | 'scripture' | 'reflect' | 'study';
 
 const Button: React.FC<{ onClick(): void; label?: string; children: React.ReactNode; wide?: boolean; pressed?: boolean }> = ({ onClick, label, children, wide, pressed }) => (
   <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} className={`hud pointer-events-auto min-h-[44px] ${wide ? 'px-4 py-2 font-semibold' : 'grid h-11 w-11 shrink-0 place-items-center'}`}>{children}</button>
@@ -18,7 +21,7 @@ const MorningPage: React.FC = () => {
   const host = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null), engine = useRef<StoryEngine | null>(null), closer = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading'), [why, setWhy] = useState(''), [view, setView] = useState<View>(EMPTY), [fade, setFade] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null), [paused, setPaused] = useState(false), [sound, setSound] = useState(false), [captions, setCaptions] = useState(true), [entered, setEntered] = useState(false), [note, setNote] = useState('');
-  const [typed, setTyped] = useState(''), [asking, setAsking] = useState(false), [support, setSupport] = useState({ vr: false, ar: false }), [size, setSize] = useState(1), [heardRefs, setHeardRefs] = useState<string[]>([]), [hint, setHint] = useState(true), [reflection, setReflection] = useState('');
+  const [proof, setProof] = useState<string | null>(null), [typed, setTyped] = useState(''), [asking, setAsking] = useState(false), [support, setSupport] = useState({ vr: false, ar: false }), [size, setSize] = useState(1), [heardRefs, setHeardRefs] = useState<string[]>([]), [hint, setHint] = useState(true), [reflection, setReflection] = useState('');
   useEffect(() => {
     let live = true; const query = new URLSearchParams(window.location.search);
     import('../story/engine').then(async ({ createStory }) => {
@@ -29,7 +32,7 @@ const MorningPage: React.FC = () => {
     }).catch(e => { if (!live) return; setWhy(e instanceof Error && e.message === 'no-graphics' ? 'This browser has 3D graphics turned off or does not support them.' : 'Part of the scene did not download. Check your connection and reload the page.'); setStatus('failed'); });
     navigator.xr?.isSessionSupported('immersive-vr').then(vr => live && setSupport(s => ({ ...s, vr }))).catch(() => undefined);
     navigator.xr?.isSessionSupported('immersive-ar').then(ar => live && setSupport(s => ({ ...s, ar }))).catch(() => undefined);
-    return () => { live = false; engine.current?.dispose(); engine.current = null; delete window.__story; };
+  return () => { live = false; engine.current?.dispose(); engine.current = null; delete window.__story; };
   }, []);
   const hold = paused || (sheet !== null && view.session === 'none') || !entered;
   useEffect(() => { engine.current?.pause(hold); }, [hold, status]);
@@ -46,6 +49,7 @@ const MorningPage: React.FC = () => {
     <div className="page"><h1 className="text-2xl">The 3D world could not open</h1><p className="mt-2 max-w-prose">{why} This is not the experience itself. You can still read the whole episode.</p><Link className="btn mt-4" to="/episodes/enough/read">Read the episode</Link></div>
   );
   const e = engine.current, person = view.near && view.near !== 'herald' ? view.near : null, ar = view.session === 'ar';
+  const about = view.holding ? forThing(view.holding.id)?.id : view.atGate ? 'gate' : view.caption?.id === 'show' ? 'spindle' : undefined; // what the Evidence button is about
   return (
     <div data-status={status} data-session={view.session} data-place={view.place} className="fixed inset-0 z-50 overflow-hidden bg-ink" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div ref={host} tabIndex={entered ? 0 : -1} role="application" aria-label="The workshop at Sinai. Move with W A S D or the arrow keys. Press E to use what is in front of you and T to speak to someone." className="absolute inset-0 outline-none" />
@@ -67,19 +71,22 @@ const MorningPage: React.FC = () => {
           {hint && !view.caption && <p className="rounded-xl bg-ink/75 px-4 py-2 text-center text-sm">Drag to look. Tap the ground to walk. Tap people and things.</p>}
           <div aria-live="polite" className="w-full max-w-2xl text-center">{captions && view.caption && <p className="inline-block rounded-xl bg-ink/80 px-4 py-2 text-lg leading-snug"><span className="mr-2 text-base text-scroll-300">{NAME[view.caption.who]}</span>{view.caption.text}</p>}</div>
           <div className="flex max-w-2xl flex-wrap justify-center gap-2">
+            {view.canFeed && <Button wide onClick={() => e?.feed()}>Lay it on the fire</Button>}
             {view.holding && view.canOffer && <Button wide onClick={() => e?.offer()}>Offer it</Button>}
             {view.holding && <Button wide pressed={view.inspecting} onClick={() => e?.inspect(!view.inspecting)}>{view.inspecting ? 'Lower it' : 'Look closely'}</Button>}
+            {about && <Button wide pressed={proof === about} onClick={() => setProof(proof === about ? null : about)}>Evidence</Button>}
             {view.holding && <Button wide onClick={() => e?.putBack()}>Put it down</Button>}
             {!view.holding && view.look && <Button wide onClick={() => e?.use()}>Pick up: {view.look.name}</Button>}
             {view.canOpen && !view.look && <Button wide onClick={() => e?.use()}>Lift the cover</Button>}
-            {view.canGo && <Button wide onClick={() => e?.finished()}>See it finished, months later</Button>}
+            {view.canGo && <Button wide onClick={() => e?.finished()}>See the finished work</Button>}
             {view.place === 'sanctuary' && !view.caption && <Button wide onClick={() => e?.ask('reading')}>Hear Exodus 25:8</Button>}
             {person && !view.holding && !asking && view.ask.slice(0, view.canGo || view.place === 'sanctuary' ? 2 : 3).map(q => <Button wide key={q.id} onClick={() => e?.ask(q.id)}>{q.question}</Button>)}
             {person && !view.holding && !asking && !view.caption && view.ask.length > 0 && <Button wide onClick={() => setAsking(true)}>Ask something else</Button>}
-            {person && !view.ask.length && !view.caption && !view.holding && <Button wide onClick={() => e?.addressNearest()}>Speak to the {NAME[person].toLowerCase()}</Button>}
+            {person && !view.ask.length && !view.caption && !view.holding && <Button wide onClick={() => e?.addressNearest()}>Speak to {NAME[person].split(',')[0]}</Button>}
           </div>
           {asking && <form onSubmit={ask} className="hud pointer-events-auto flex w-full max-w-xl gap-2 p-2"><label className="sr-only" htmlFor="question">Your question</label><input id="question" autoFocus className="field flex-1" value={typed} maxLength={160} onChange={x => setTyped(x.target.value)} placeholder="Why did she refuse it?" /><button className="btn" type="submit">Ask</button></form>}
         </div>
+        {about && proof === about && entered && !sheet && <EvidenceCard item={forThing(proof)} onClose={() => setProof(null)} />}
         {paused && !sheet && <div className="absolute inset-0 grid place-items-center bg-ink/50"><button type="button" className="btn px-8 text-xl" onClick={() => setPaused(false)}>Continue</button></div>}
         {note && <p role="status" className="hud absolute left-1/2 top-20 -translate-x-1/2 px-4 py-2 text-scroll-300">{note}</p>}
       </>}
@@ -90,6 +97,8 @@ const MorningPage: React.FC = () => {
         {sheet === 'menu' && <><h2 className="mt-4 text-3xl">{view.place === 'camp' ? 'The workshop' : 'The finished sanctuary'}</h2><div className="mt-6 grid gap-2 sm:grid-cols-2">
           <button type="button" className="btn" onClick={() => setSheet(null)}>Continue</button>
           <button type="button" className="btn-quiet" onClick={() => setSheet('scripture')}>Scripture</button>
+          <button type="button" className="btn-quiet" onClick={() => setSheet('evidence')}>Evidence</button>
+          <button type="button" className="btn-quiet" onClick={() => setSheet('people')}>The people here</button>
           <button type="button" className="btn-quiet" onClick={() => setSheet('reflect')}>Reflect or pray</button>
           <Link className="btn-quiet" to="/learn/enough">Study this in depth</Link>
           <button type="button" className="btn-quiet" aria-pressed={captions} onClick={() => setCaptions(!captions)}><Subtitles className="h-5 w-5" aria-hidden /> Captions {captions ? 'on' : 'off'}</button>
@@ -99,6 +108,8 @@ const MorningPage: React.FC = () => {
           {support.vr && <button type="button" className="btn-quiet" onClick={() => xr('vr')}>Enter VR</button>}
           {support.ar && view.place === 'camp' && <><button type="button" className="btn-quiet" onClick={() => xr('table')}>Workshop on your table (AR)</button><button type="button" className="btn-quiet" onClick={() => xr('life')}>Life size in your room (AR)</button></>}
           <button type="button" className="btn-quiet" onClick={() => setSheet('help')}>Help</button><Link className="btn-quiet" to="/episodes/enough/read">Read it instead</Link><Link className="btn-quiet" to="/bible">Leave</Link></div></>}
+        {sheet === 'people' && <><h2 className="mt-4 text-3xl">The people here</h2><p className="mt-2 text-linen/85">Invented for this story. None of them is in the Bible.</p>{characters.map(c => <section key={c.who} className="mt-6"><h3 className="text-xl">{c.name}</h3><p>{c.work}. {c.temper}.</p><p className="mt-1 text-linen/85">Wants: {c.wants.charAt(0).toLowerCase() + c.wants.slice(1)}.</p><ul className="mt-1 text-linen/85">{c.ties.map(t => <li key={t.to}>With {characters.find(x => x.who === t.to)?.name}: {t.how}</li>)}</ul></section>)}</>}
+        {sheet === 'evidence' && <><h2 className="mt-4 text-3xl">Evidence</h2><p className="mt-2 text-linen/85">What Scripture says, what archaeologists have found, and what we made up. No specialist has reviewed it yet.</p><EvidenceList /></>}
         {sheet === 'help' && <><h2 className="mt-4 text-3xl">Help</h2><ul className="mt-4 list-disc space-y-2 pl-5"><li>Look: drag, or press the left and right arrow keys.</li><li>Walk: tap the ground, or use W A S D or the up and down arrow keys.</li><li>Speak: tap a person, or stand near and press T.</li><li>Pick up, open or look closely: tap the thing, or press E. Drag to turn what you hold.</li><li>Nothing is timed. You can stand still and watch for as long as you like.</li></ul></>}
         {sheet === 'scripture' && <><h2 className="mt-4 text-3xl">Scripture</h2><p className="mt-2 text-linen/85">What this episode rests on. Everything else in the scene is reconstruction or invented.</p><Scripture reference="Exodus 36:3-7" /><Scripture reference="Exodus 35:25-29" />{view.place === 'sanctuary' && <Scripture reference="Exodus 25:8-9" />}{heardRefs.filter(r => !['Exodus 36:3-7', 'Exodus 25:8-9'].includes(r)).length > 0 && <><h3 className="mt-8 text-xl">What you have heard so far</h3>{heardRefs.filter(r => !['Exodus 36:3-7', 'Exodus 25:8-9'].includes(r)).map(r => <Scripture key={r} reference={r} />)}</>}</>}
         {sheet === 'reflect' && <><h2 className="mt-4 text-3xl">Reflect or pray</h2><p className="mt-2">Take one of these, or none.</p><ul className="mt-4 list-disc space-y-2 pl-5">{REFLECT.map(r => <li key={r}>{r}</li>)}</ul><label className="mt-6 block" htmlFor="reflection">Write privately, if it helps<textarea id="reflection" className="field mt-2 h-32" value={reflection} onChange={x => setReflection(x.target.value)} autoComplete="off" /></label><p className="mt-2 text-sm text-linen/85">This is not saved or sent. It is gone when you leave the episode.</p>{reflection && <button type="button" className="btn-quiet mt-3" onClick={() => setReflection('')}>Clear it</button>}</>}

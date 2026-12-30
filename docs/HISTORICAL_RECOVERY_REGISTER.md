@@ -70,8 +70,9 @@ Dates and wording alone do not show who proposed something. Each item is placed 
 | **Assistant proposals adopted by the founder, 30 Dec 2026** | The detailed directives and the Episode One outline prepared with ChatGPT | Stanley sent them as his instruction |
 | **Claude's proposals, awaiting a decision** | Everything in CONCEPT_REDESIGN; the helper's and craftswoman's exact words, apart from the lines Stanley supplied; the smith and the older woman; study levels' activities | This repository |
 
-**Still missing.** On 30 December Stanley referred to newly recovered chat evidence and an independent review. Neither arrived as a file,
-and neither is on GitHub, in Drive or in past Claude chats. The findings named in his later directive (section 18 and 20) were used instead. When the files arrive, the
+**ScrollEvidence** (what each object rests on) is a proposal of 30 December 2026, adopted by Stanley in his directives of that day. It is not a 2025 concept.
+
+**Still missing.** The independent review arrived on 30 December and is answered in HISTORICAL_REVIEW. The recovered chat evidence did not arrive as a file. When it does, the
 second-hand row above should be split line by line.
 
 ## Reusable find

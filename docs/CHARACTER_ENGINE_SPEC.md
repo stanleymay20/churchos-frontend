@@ -24,6 +24,7 @@ more, and simplified in the hands.
    taken from Scripture and nothing generated. (Owner decision, 30 December 2026.)
 3. Every answer names its passages. Every quotation must match the stored text or the tests fail.
 4. When the text is silent, he says so.
+5. No character may link an invented person to something Scripture describes, or give the visitor an intention they did not express.
 
 ## Evaluation
 
