@@ -112,7 +112,7 @@ test('presentation mode works from the keyboard or a clicker', async ({ page }) 
   await ready(page);
   await page.getByRole('button', { name: 'Present to a room' }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('figcaption')).toContainText('Exodus 27:16');
+  await expect(page.locator('figcaption')).toContainText('Exodus 27:13-16');
   await page.keyboard.press('PageDown'); await expect(page.locator('figcaption')).toContainText('Exodus 27:18');
   await page.keyboard.press('PageDown'); await expect(page.getByText('The altar of burnt offering', { exact: true })).toBeVisible();
   await page.keyboard.press('b'); await expect(page.getByText('The altar of burnt offering', { exact: true })).toBeHidden();

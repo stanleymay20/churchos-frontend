@@ -1,15 +1,14 @@
-import sys; sys.path.insert(0,'work/character')
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pickle, numpy as np, bpy, math
 from base import *
 from scipy.spatial import cKDTree
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
-H=pickle.load(open('work/character/h.pkl','rb')); v=H['v']; G=H['G']; F=H['F']; FU=H['FU']; vt=H['vt']; S=.1; floor=v[:13380,1].min(); n=len(v)
+H=pickle.load(open(OUT+'h.pkl','rb')); v=H['v']; G=H['G']; F=H['F']; FU=H['FU']; vt=H['vt']; S=.1; floor=v[:13380,1].min(); n=len(v)
 def B(p): p=np.atleast_2d(p); return np.stack([p[:,0],-p[:,2],p[:,1]-floor],1)*S
 def BD(p): return np.stack([p[:,0],-p[:,2],p[:,1]],1)*S
 J=lambda b,e='head': B(H['J'][H['bones'][b][e]])[0]
-OUT='work/character/'
 bpy.ops.wm.open_mainfile(filepath=OUT+'stage3.blend'); sc=bpy.context.scene
 tunic,scarf=bpy.data.objects['tunic'],bpy.data.objects['scarf']; bpy.data.objects.remove(bpy.data.objects['body'])
 def act(*o): bpy.ops.object.select_all(action='DESELECT'); [x.select_set(True) for x in o]; bpy.context.view_layer.objects.active=o[0]
@@ -64,7 +63,7 @@ neckz=J('upperarm01.L')[2]-.03
 def sel(f):
     c=V[f].mean(0)
     if c[2]>neckz and abs(c[0])<.13: return True
-    if c[2]<.12: return True
+    if c[2]<.36: return True
     s='L' if c[0]>0 else 'R'; d=(wr[s]-el[s]); d/=np.linalg.norm(d); return np.linalg.norm(c-wr[s])<.24 and (c-wr[s])@d>-.05
 keep=[i for i,f in enumerate(F) if G[i]=='body' and sel(f)]
 def sub(idx,name,uvs=True):
@@ -93,7 +92,7 @@ for i in np.where((ax<.04)&(np.abs(Z-mouth[2])<.022)&(beard>0)&(np.arange(n)<133
     if _t.ray_cast(Vector(V[i])+Vector((0,-.0015,0)),Vector((0,-1,0)),.05)[0] is not None: beard[i]=0
 brow=ss(.0062,.0022,np.abs(Z-(eL[2]+.0215-ss(.03,.055,ax)*.007+ss(.012,.03,ax)*.004)))*ss(.010,.017,ax)*ss(.058,.046,ax)*(Y<eL[1]+.03)
 cheek=np.exp(-(((ax-.043)/.018)**2+((Z-(tip[2]+.008))/.02)**2)); nos=np.exp(-((np.linalg.norm(V-tip,axis=1))/.018)**2); under=np.exp(-(((ax-.031)/.016)**2+((Z-(eL[2]-.017))/.007)**2))
-c=np.tile(np.array([.262,.128,.068]),(n,1))
+beard*=SPEC['beard']; c=np.tile(np.array([.262,.128,.068])*SPEC['skin'],(n,1))
 def mix(c,m,col): return c*(1-m[:,None])+np.array(col)*m[:,None]
 c=mix(c,cheek*.35,[.31,.125,.07]); c=mix(c,nos*.4,[.33,.13,.075]); c=mix(c,under*.45,[.17,.078,.05]); c=mix(c,ss(.2,.8,lips)*.75,[.235,.082,.06]); c=mix(c,beard*.72,[.045,.032,.026]); c=mix(c,brow*.85,[.022,.015,.012])
 def colour(o,used,arr):
@@ -155,7 +154,7 @@ def shells(mask,layers,length,fall,fwd):
         for f in fs:
             hf.append([b0+mp[i] for i in f]); P=V[f]; uv=np.stack([np.arctan2(P[:,0],-(P[:,1]-.02))*.075/.05,P[:,2]/.05],1); uv-=np.floor(uv.mean(0)); uv=np.clip(uv,.004,.996)
             u,w=k%T,k//T; huv.append(np.stack([(u+uv[:,0])/T,1-(w+1-uv[:,1])/T],1))
-shells(beard,16,.020,.42,.16); nb=len(hf); shells(brow,5,.0032,-.1,.0)
+(shells(beard,16,.020,.42,.16) if SPEC['beard'] else None); nb=len(hf); shells(brow*.8,2,.0022,-.1,.0)
 hair=make('hair',hv,hf); l=hair.data.uv_layers.new(name='UVMap'); l.data.foreach_set('uv',np.concatenate(huv).ravel()); hsrc=np.array(hsrc)
 ha=hair.data.color_attributes.new('Color','FLOAT_COLOR','POINT'); ha.data.foreach_set('color',np.c_[np.ones((len(halpha),3)),np.array(halpha)].astype(np.float32).ravel()); hair.data.color_attributes.active_color=ha
 hm=flat(hair,'hair',(1,1,1),.72,0,OUT+'hair.png',alpha=True,double=True)
@@ -176,7 +175,7 @@ for _ in range(2):
         h_=tt.find_nearest(p.co,.06)
         if h_[0] is not None and (p.co-h_[0]).dot(h_[1])<.004: p.co=h_[0]+h_[1]*.005
 boxuv(tunic,14); boxuv(scarf,16)
-flat(tunic,'tunic',(.36,.235,.14),.95,double=True); flat(scarf,'scarf',(.66,.57,.43),.95,double=True)
+flat(tunic,'tunic',tuple(SPEC['tunic']),.95,double=True); flat(scarf,'scarf',tuple(SPEC['scarf']),.95,double=True)
 belt=J('spine04')[2]+.03; tc_=np.array([p.co for p in tunic.data.vertices])
 def ring(z,out,h,name,pts,src,flatness=1):
     A=np.linspace(0,2*np.pi,72,endpoint=False); c0=src.mean(0)[:2]; R=[]
@@ -189,7 +188,7 @@ def ring(z,out,h,name,pts,src,flatness=1):
     for i in range(72):
         for w in range(pts): fs.append((i*pts+w,((i+1)%72)*pts+w,((i+1)%72)*pts+(w+1)%pts,i*pts+(w+1)%pts))
     return make(name,vs,fs)
-sash=ring(belt,.0015,.044,'sash',10,tc_[(np.abs(tc_[:,2]-belt)<.02)&(np.abs(tc_[:,0])<.19)],.28); boxuv(sash,18); flat(sash,'sash',(.23,.06,.045),.95)
+sash=ring(belt,.0015,.044,'sash',10,tc_[(np.abs(tc_[:,2]-belt)<.02)&(np.abs(tc_[:,0])<.19)],.28); boxuv(sash,18); flat(sash,'sash',tuple(SPEC['sash']),.95)
 sc_=np.array([p.co for p in scarf.data.vertices]); cz=eL[2]+.068; band=sc_[(np.abs(sc_[:,2]-cz)<.012)&(np.abs(sc_[:,0])<.105)&(sc_[:,1]<.13)]; cord=ring(cz,.0025,.0075,'cord',6,band); boxuv(cord,30); flat(cord,'cord',(.12,.055,.03),.85)
 deps=bpy.context.evaluated_depsgraph_get(); allv,allf=[],[]
 for o in (tunic,scarf,skin,sash):
@@ -215,10 +214,14 @@ def keys(o,src):
         s=o.shape_key_add(name=k); s.value=0; s.data.foreach_set('co',(base+d[src]).ravel())
 for o,u in((skin,su),(teeth,tu),(tong,gu),(lash,lu),(hair,hsrc)): keys(o,u)
 # ---------- skeleton ----------
-ad=bpy.data.armatures.new('rig'); rig=bpy.data.objects.new('guide',ad); sc.collection.objects.link(rig); act(rig); bpy.ops.object.mode_set(mode='EDIT')
+ad=bpy.data.armatures.new('rig'); rig=bpy.data.objects.new(PERSON,ad); sc.collection.objects.link(rig); act(rig); bpy.ops.object.mode_set(mode='EDIT')
 def bone(nm,h,t,p=None): b=ad.edit_bones.new(nm); b.head=h; b.tail=t; b.parent=ad.edit_bones[p] if p else None
-bone('root',(0,0,0),(0,0,.2)); bone('chest',J('spine04'),J('spine01'),'root'); bone('neck',J('neck01'),J('head'),'chest'); bone('head',J('head'),J('head')+np.array([0,0,.18]),'neck')
-for s in 'LR': bone('arm'+s,J('upperarm01.'+s),J('lowerarm01.'+s),'chest'); bone('fore'+s,J('lowerarm01.'+s),J('wrist.'+s),'arm'+s)
+hipZ=J('upperleg01.L')[2]
+bone('root',(0,0,0),(0,0,.2)); bone('hips',(0,J('spine05')[1],hipZ),J('spine04'),'root'); bone('chest',J('spine04'),J('spine01'),'hips'); bone('neck',J('neck01'),J('head'),'chest'); bone('head',J('head'),J('head')+np.array([0,0,.18]),'neck')
+for s in 'LR':
+    bone('arm'+s,J('upperarm01.'+s),J('lowerarm01.'+s),'chest'); bone('fore'+s,J('lowerarm01.'+s),J('wrist.'+s),'arm'+s); kn=np.mean([J(f'finger{i}-1.'+s) for i in(2,3,4,5)],0); md=np.mean([J(f'finger{i}-2.'+s) for i in(2,3,4,5)],0); en=np.mean([J(f'finger{i}-3.'+s,'tail') for i in(2,3,4,5)],0)
+    bone('hand'+s,J('wrist.'+s),kn,'fore'+s); bone('knuckle'+s,kn,md,'hand'+s); bone('finger'+s,md,en,'knuckle'+s); bone('thumb'+s,J('finger1-2.'+s),J('finger1-3.'+s,'tail'),'hand'+s)
+    bone('thigh'+s,J('upperleg01.'+s),J('lowerleg01.'+s),'hips'); bone('shin'+s,J('lowerleg01.'+s),J('foot.'+s),'thigh'+s); bone('foot'+s,J('foot.'+s),J('foot.'+s)+np.array([0,-.12,-.05]),'shin'+s)
 bpy.ops.object.mode_set(mode='OBJECT')
 wh=np.clip(H['head'],0,1); wn=np.clip(H['neck'],0,1); W0=pickle.load(open(OUT+'w.pkl','rb')) if False else None
 import json
@@ -235,9 +238,13 @@ def grp(root):
     return o
 A={s:grp('upperarm01.'+s) for s in 'LR'}; Fo={s:grp('lowerarm01.'+s) for s in 'LR'}
 full={'head':wh,'neck':wn}; 
-for s in 'LR': full['fore'+s]=Fo[s]; full['arm'+s]=np.clip(A[s]-Fo[s],0,1)
-low=ss(J('spine05')[2],J('spine04')[2]+.12,V[:,2]); rem=np.clip(1-sum(full.values()),0,1); full['chest']=rem*low; full['root']=rem*(1-low)
-bt=cKDTree(V[:13380])
+def many(*r): return np.clip(sum(grp(x) for x in r),0,1)
+for s in 'LR':
+    hd=grp('wrist.'+s); k1=many(*[f'finger{i}-1.{s}' for i in(2,3,4,5)]); k2=many(*[f'finger{i}-2.{s}' for i in(2,3,4,5)]); th=grp('finger1-2.'+s)
+    full['finger'+s]=k2; full['knuckle'+s]=np.clip(k1-k2,0,1); full['thumb'+s]=th; full['hand'+s]=np.clip(hd-k1-th,0,1); full['fore'+s]=np.clip(Fo[s]-hd,0,1); full['arm'+s]=np.clip(A[s]-Fo[s],0,1)
+    lg,sh_,ft=grp('upperleg01.'+s),grp('lowerleg01.'+s),grp('foot.'+s); full['foot'+s]=ft; full['shin'+s]=np.clip(sh_-ft,0,1); full['thigh'+s]=np.clip(lg-sh_,0,1)
+low=ss(J('spine05')[2],J('spine04')[2]+.12,V[:,2]); rem=np.clip(1-sum(full.values()),0,1); full['chest']=rem*low; full['hips']=rem*(1-low)
+ROBE=[]; bt=cKDTree(V[:13380])
 def weights(o,src=None,force=None):
     co=np.array([p.co for p in o.data.vertices])
     if force: W_={force:np.ones(len(co))}
@@ -245,12 +252,29 @@ def weights(o,src=None,force=None):
     else:
         d,i=bt.query(co,k=12); q=1/(d+.004)**2; q/=q.sum(1)[:,None]; W_={k:(w[:13380][i]*q).sum(1) for k,w in full.items()}
         if o is scarf:
-            hold=ss(J('neck01')[2]+.02,J('head')[2]+.05,co[:,2]); W_={'head':hold,'chest':(1-hold)}
+            hold=ss(J('neck01')[2]-.02,J('head')[2]+.03,co[:,2]); d,i=cKDTree(ROBE[0]).query(co,k=8); q=1/(d+.004)**2; q/=q.sum(1)[:,None]
+            W_={k:(w[i]*q).sum(1)*(1-hold) for k,w in ROBE[1].items()}; W_['head']=W_.get('head',0)+hold
         if o is tunic:
-            skirt=co[:,2]<J('spine05')[2]; mid=np.abs(co[:,0])<.2
+            # Upper cloth follows the body it touches. The skirt hangs from the hips and is pushed by each leg in turn.
+            hz_,kz=J('upperleg01.L')[2]+.02,J('lowerleg01.L')[2]; mid=np.abs(co[:,0])<.44; sk=ss(hz_+.04,hz_-.16,co[:,2])*mid
+            left=ss(-.10,.10,co[:,0]); sh_=ss(kz+.13,kz-.13,co[:,2]); depth=.90
+            armsum=sum(W_[k+s] for s in 'LR' for k in('arm','fore','hand','knuckle','finger','thumb')); torso=ss(.20,.15,np.abs(co[:,0]))*ss(J('spine04')[2]+.16,J('spine04')[2]+.06,co[:,2])
             for s in 'LR':
-                for k in('arm'+s,'fore'+s): W_['chest']=W_['chest']+np.where(skirt&mid,W_[k],0); W_[k]=np.where(skirt&mid,0,W_[k])
-            W_['chest']=W_['chest']+W_['head']+W_['neck']; W_['head']*=0; W_['neck']*=0
+                W_['fore'+s]=W_['fore'+s]+sum(W_[k+s] for k in('hand','knuckle','finger','thumb'))
+                for k in('hand','knuckle','finger','thumb'): W_[k+s]=W_[k+s]*0
+                for k in('arm','fore'): W_['hips']=W_['hips']+torso*W_[k+s]; W_[k+s]=(1-torso)*W_[k+s]
+            W_['chest']=W_['chest']+W_['head']+W_['neck']; W_['head']=W_['head']*0; W_['neck']=W_['neck']*0
+            for s in 'LR': W_['hips']=W_['hips']+W_['thigh'+s]+W_['shin'+s]+W_['foot'+s]; W_['foot'+s]=W_['foot'+s]*0
+            arm_=sum(W_[k+s] for s in 'LR' for k in('arm','fore')); body_=1-np.clip(arm_,0,1)
+            for s,w_ in(('L',left),('R',1-left)): W_['thigh'+s]=body_*sk*w_*(1-sh_)*depth; W_['shin'+s]=body_*sk*w_*sh_*depth
+            W_['chest']=W_['chest']*(1-sk); W_['hips']=np.clip(body_-W_['chest']-sum(W_[k+s] for s in 'LR' for k in('thigh','shin')),0,1)
+    if o in(tunic,scarf):   # blend across neighbouring threads, so no seam can tear
+        ed_=np.array([tuple(e.vertices) for e in o.data.edges]); deg=np.bincount(ed_.ravel(),minlength=len(co))+1.0
+        for k in W_:
+            w=np.broadcast_to(np.asarray(W_[k],float),(len(co),)).copy()
+            for _ in range(26): w=(w+np.bincount(ed_[:,0],w[ed_[:,1]],len(co))+np.bincount(ed_[:,1],w[ed_[:,0]],len(co)))/deg
+            W_[k]=w
+        if o is tunic: ROBE[:]=[co,{k:w for k,w in W_.items()}]
     tot=sum(W_.values())+1e-9
     for k,w in W_.items():
         g=o.vertex_groups.get(k) or o.vertex_groups.new(name=k)
@@ -258,8 +282,19 @@ def weights(o,src=None,force=None):
     o.parent=rig; md=o.modifiers.new('rig','ARMATURE'); md.object=rig
 for o in (tunic,scarf): 
     for g in list(o.vertex_groups): o.vertex_groups.remove(g)
-weights(skin,su); weights(teeth,force='head'); weights(tong,force='head'); weights(lash,force='head'); weights(eyes,force='head'); weights(hair,force='head'); weights(cord,force='head'); weights(tunic); weights(scarf); weights(sash,force='chest')
-print({o.name:(len(o.data.vertices),len(o.data.polygons)) for o in sc.objects if o.type=='MESH'}, 'tip',tip,'mouth',mouth)
+weights(skin,su); weights(teeth,force='head'); weights(tong,force='head'); weights(lash,force='head'); weights(eyes,force='head'); weights(hair,force='head'); (weights(cord,force='head') if SPEC['cord'] else bpy.data.objects.remove(cord)); weights(tunic); weights(scarf); weights(sash,force='hips')
+def export(path,keys_):
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in sc.objects if o.type in('MESH','ARMATURE')]
+    bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',use_selection=True,export_morph=keys_,export_morph_normal=keys_,export_skins=True,export_apply=False,export_animations=False,export_vertex_color='ACTIVE',export_image_format='AUTO')
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'stage4.blend')
-bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in sc.objects if o.type in('MESH','ARMATURE')]
-bpy.ops.export_scene.gltf(filepath=OUT+'guide_raw.glb',export_format='GLB',use_selection=True,export_morph=True,export_morph_normal=True,export_skins=True,export_apply=False,export_animations=False,export_vertex_color='ACTIVE',export_image_format='AUTO')
+print('PERSON',PERSON,{o.name:len(o.data.polygons) for o in sc.objects if o.type=='MESH'},'height',round(float(V[:13380,2].max()),2))
+def thin(o,tris):
+    act(o); m=o.modifiers.new('d','DECIMATE'); m.ratio=min(1,tris/max(1,sum(len(p.vertices)-2 for p in o.data.polygons))); bpy.ops.object.modifier_move_to_index(modifier='d',index=0); bpy.ops.object.modifier_apply(modifier='d')
+thin(tunic,15000); thin(scarf,7000)
+if not SPEC.get('lodOnly'): export(OUT+'raw.glb',True)
+# A light copy for people in the distance: no expressions, few triangles
+for o in (teeth,tong,lash,hair): bpy.data.objects.remove(o)
+for o,k in ((tunic,1500),(scarf,500),(skin,1500),(eyes,160),(sash,120)):
+    if o.data.shape_keys: act(o); bpy.ops.object.shape_key_remove(all=True)
+    thin(o,k)
+export(OUT+'lod.glb',False)

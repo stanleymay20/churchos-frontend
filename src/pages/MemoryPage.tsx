@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { StudyPrivacy } from '../components/StudyPrivacy';
 import { plainText, TRANSLATION } from '../data/scripture';
 import { firstLetters, load, Recall, save, schedule } from '../learning/memory';
 import { tabernacle } from '../learning/tabernacle';
@@ -35,6 +36,7 @@ const MemoryPage: React.FC = () => {
       <h2 className="mb-2 mt-8 text-xl">Your verses</h2>
       <ul className="divide-y divide-linen/10">{cards.map(c => <li key={c.reference} className="flex justify-between py-3"><span>{c.reference}</span><span className="text-linen/70">{when(c.due, now)}</span></li>)}</ul>
       <p className="mt-6 text-sm text-linen/70">{TRANSLATION}. Your schedule stays in this browser and is not a score.</p>
+      <StudyPrivacy onChange={() => { setCards(load(tabernacle.memoryVerses)); setStage(0); }} />
     </div></div>
   );
 };

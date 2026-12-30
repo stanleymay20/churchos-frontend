@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Presentation, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, Presentation, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { FloorPlan } from '../components/FloorPlan';
+import { Presenter } from '../components/Presenter';
 import { Scripture } from '../components/Scripture';
-import { passage, TRANSLATION } from '../data/scripture';
 import { tabernacle as lesson } from '../learning/tabernacle';
 import type { Engine } from '../xr/engine';
 
@@ -11,19 +11,6 @@ const BASIS = { scripture: 'Stated in Exodus', inference: 'Inferred', artistic: 
 const STOP_LINE: Record<string, string> = { gate: 'gate', altar: 'offerings', basin: 'priests', lampstand: 'makers', table: 'priests', incense: 'atonement', ark: 'jesus' };
 type Tab = 'read' | 'basis' | 'guide';
 declare global { interface Window { __churchos?: Engine } }
-
-/** Large slides for a projector: one passage at a time, moved by arrow keys or a clicker. */
-const Slide: React.FC<{ reference: string }> = ({ reference }) => {
-  const verses = passage(reference), long = verses.map(v => v.text).join(' ').length;
-  return (
-    <figure className="max-w-6xl">
-      <blockquote className="leading-snug" style={{ fontSize: long > 700 ? 'clamp(1rem,1.9vw,2.1rem)' : long > 320 ? 'clamp(1.1rem,2.5vw,3rem)' : 'clamp(1.3rem,3.4vw,4.2rem)' }}>
-        {verses.map(v => <span key={v.verse}>{v.text} </span>)}
-      </blockquote>
-      <figcaption className="mt-4 text-linen/80" style={{ fontSize: 'clamp(1rem,1.5vw,1.8rem)' }}>{reference}, {TRANSLATION}</figcaption>
-    </figure>
-  );
-};
 
 const TabernaclePage: React.FC = () => {
   const host = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
@@ -42,8 +29,6 @@ const TabernaclePage: React.FC = () => {
   const [note, setNote] = useState('');
   const [phoneModel, setPhoneModel] = useState('');
   const [present, setPresent] = useState(false);
-  const [slide, setSlide] = useState(-1); // -1 shows the scene, 0 and up a passage
-  const [blank, setBlank] = useState(false);
   const [arSize, setArSize] = useState(0.02);
   const station = lesson.stations[index], active = lesson.guide.find(g => g.id === line);
   const phoneAR = typeof document !== 'undefined' && Boolean(document.createElement('a').relList?.supports?.('ar'));
@@ -55,7 +40,7 @@ const TabernaclePage: React.FC = () => {
       const made = await createEngine(host.current, {
         stations: lesson.stations, fullQuality: new URLSearchParams(window.location.search).get('quality') === 'full', reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         onStation: id => { const i = lesson.stations.findIndex(s => s.id === id); setIndex(i); setRoofOpen(Boolean(lesson.stations[i].openRoof)); },
-        onGuide: () => { setTab('guide'); setOpen(true); engine.current?.approachGuide(); }, onSay: () => say.current(), onStep: by => step.current(by), onSession: setSession, onMove: () => undefined,
+        onGuide: () => { setTab('guide'); setOpen(true); engine.current?.approachGuide(); }, onSay: () => say.current(), onStep: by => step.current(by), onSession: m => { setSession(m); if (m === 'none') { setArSize(0.02); setRoofOpen(!(engine.current?.roofVisible() ?? true)); } }, onMove: () => undefined,
       });
       if (!live) { made.dispose(); return; }
       engine.current = made; window.__churchos = made; setStatus('ready');
@@ -79,7 +64,7 @@ const TabernaclePage: React.FC = () => {
 
   const go = useCallback((i: number) => {
     const next = Math.max(0, Math.min(lesson.stations.length - 1, i));
-    engine.current?.quiet(); setSpeaking(false); setLine(null); setIndex(next); setSlide(-1); engine.current?.goTo(lesson.stations[next]);
+    engine.current?.quiet(); setSpeaking(false); setLine(null); setIndex(next); engine.current?.goTo(lesson.stations[next]);
   }, []);
   const speak = async (id: string) => {
     setLine(id); setTab('guide'); setSpeaking(true);
@@ -89,22 +74,8 @@ const TabernaclePage: React.FC = () => {
   const stop = () => { engine.current?.quiet(); setSpeaking(false); };
   step.current = by => go(index + by); say.current = () => { speak(STOP_LINE[station.id]); };
 
-  useEffect(() => {
-    if (!present) return undefined;
-    const key = (e: KeyboardEvent) => {
-      const on = ['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key), back = ['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key);
-      if (e.key === 'Escape') { setPresent(false); setBlank(false); setSlide(-1); return; }
-      if (e.key.toLowerCase() === 'b' || e.key === '.') { setBlank(b => !b); return; }
-      if (!on && !back) return;
-      e.preventDefault(); setBlank(false);
-      const last = station.passages.length - 1;
-      if (on) { if (slide < last) setSlide(slide + 1); else if (index < lesson.stations.length - 1) go(index + 1); }
-      else if (slide > -1) setSlide(slide - 1); else if (index > 0) go(index - 1);
-    };
-    window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
-  }, [present, slide, index, station, go]);
-  const startPresenting = () => { setPresent(true); setSlide(-1); stage.current?.requestFullscreen?.().catch(() => undefined); };
-  const stopPresenting = () => { setPresent(false); setSlide(-1); setBlank(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined); };
+  const startPresenting = () => { setPresent(true); stage.current?.requestFullscreen?.().catch(() => undefined); };
+  const stopPresenting = () => { setPresent(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined); };
 
   const start = async (kind: 'vr' | 'ar') => {
     setNote('');
@@ -116,7 +87,7 @@ const TabernaclePage: React.FC = () => {
     setNote('Preparing the model…');
     try { const blob = await engine.current?.exportForPhone(); if (blob) { setPhoneModel(URL.createObjectURL(blob)); setNote(''); } } catch { setNote('The model could not be prepared on this phone.'); }
   };
-  const adjust = (change: { rotate?: number; scale?: number }) => setArSize(engine.current?.adjustAR(change) || 0.02);
+  const adjust = (change: { rotate?: number; scale?: number; preset?: 'table' | 'full' }) => setArSize(engine.current?.adjustAR(change) || 0.02);
 
   const tabs: [Tab, string][] = [['read', 'Read'], ['basis', 'Based on'], ['guide', 'Ask the guide']];
   const study = (
@@ -138,9 +109,13 @@ const TabernaclePage: React.FC = () => {
     </>
   );
 
+  if (status === 'failed' && present) return <div ref={stage} className="fixed inset-0 z-50 bg-ink"><Presenter index={index} onIndex={setIndex} onStop={stopPresenting} scene={false} /></div>;
   if (status === 'failed') return (
-    <div className="page"><h1 className="text-2xl">The 3D scene could not open here</h1><p className="mt-2">{why} Every stop and passage is below, and in <Link className="underline" to="/learn/tabernacle">the lesson</Link>.</p>
-      {lesson.stations.map(s => <section key={s.id} className="mt-8 max-w-3xl"><h2 className="text-xl">{s.name}</h2><p className="mt-1">{s.summary}</p>{s.passages.map(p => <Scripture key={p} reference={p} />)}</section>)}</div>
+    <div className="page"><h1 className="text-2xl">The 3D scene could not open here</h1><p className="mt-2">{why} Every stop, passage and answer from the guide is below, and in <Link className="underline" to="/learn/tabernacle">the lesson</Link>.</p>
+      <button type="button" className="btn mt-4" onClick={startPresenting}>Present to a room</button>
+      {lesson.stations.map(s => <section key={s.id} className="mt-8 max-w-3xl"><h2 className="text-xl">{s.name}</h2><p className="mt-1">{s.summary}</p>{s.passages.map(p => <Scripture key={p} reference={p} />)}
+        <h3 className="mt-3 text-base">What this is based on</h3><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{s.basis.map(b => <li key={b.what}>{b.what} <span className="text-scroll-300">{BASIS[b.kind]}.</span> <span className="text-linen/80">{b.source}</span></li>)}</ul></section>)}
+      <section className="mt-10 max-w-3xl"><h2 className="text-xl">What the guide says</h2><p className="mt-1 text-sm text-linen/80">An invented character with written answers.</p><dl className="mt-3 space-y-4">{lesson.guide.map(g => <div key={g.id}><dt className="font-semibold">{g.question}</dt><dd>{g.reply} <span className="text-linen/80">({g.references.join('; ')})</span></dd></div>)}</dl></section></div>
   );
   const ready = status === 'ready';
   return (
@@ -186,13 +161,7 @@ const TabernaclePage: React.FC = () => {
         {note && <p role="status" className="hud absolute left-1/2 top-20 -translate-x-1/2 px-4 py-2 text-scroll-300">{note}</p>}
       </>}
 
-      {ready && present && <div className={`absolute inset-0 ${slide >= 0 ? 'bg-ink/85' : ''}`}>
-        {blank ? <div className="absolute inset-0 bg-black" /> : slide >= 0
-          ? <div className="grid h-full place-items-center p-[5vw]"><Slide reference={station.passages[slide]} /></div>
-          : <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink to-transparent p-[4vw] pt-[10vw]"><p className="font-scroll" style={{ fontSize: 'clamp(1.6rem,4.4vw,5rem)' }}>{station.name}</p><p className="mt-2 max-w-5xl" style={{ fontSize: 'clamp(1rem,1.9vw,2.2rem)' }}>{station.summary}</p></div>}
-        <button type="button" className="hud absolute right-3 top-3 grid h-11 w-11 place-items-center opacity-60 hover:opacity-100 focus:opacity-100" aria-label="Stop presenting" onClick={stopPresenting}><X className="h-5 w-5" aria-hidden /></button>
-        <p className="sr-only" role="status">Presenting. Use the right and left arrow keys to move, B to blank the screen and Escape to stop.</p>
-      </div>}
+      {ready && present && <Presenter index={index} onIndex={go} onStop={stopPresenting} scene />}
 
       <div ref={overlay} className={session === 'ar' ? 'fixed inset-x-0 bottom-0 z-50 p-4 text-center' : 'hidden'}>
         <p className="hud mb-3 p-3">Move slowly over a table or floor. Tap when the ring appears.</p>
@@ -200,7 +169,7 @@ const TabernaclePage: React.FC = () => {
           <button type="button" className="hud grid h-12 w-12 place-items-center" aria-label="Smaller" onClick={() => adjust({ scale: 0.8 })}><Minus aria-hidden /></button>
           <button type="button" className="hud grid h-12 w-12 place-items-center" aria-label="Turn" onClick={() => adjust({ rotate: Math.PI / 8 })}><RotateCw aria-hidden /></button>
           <button type="button" className="hud grid h-12 w-12 place-items-center" aria-label="Larger" onClick={() => adjust({ scale: 1.25 })}><Plus aria-hidden /></button>
-          <button type="button" className="hud px-4 font-semibold" onClick={() => adjust({ scale: arSize > 0.9 ? 0.02 : 100 })}>{arSize > 0.9 ? 'Table size' : 'Full size'}</button>
+          <button type="button" className="hud px-4 font-semibold" onClick={() => adjust({ preset: arSize === 1 ? 'table' : 'full' })}>{arSize === 1 ? 'Table size' : 'Full size'}</button>
         </div>
       </div>
     </div>

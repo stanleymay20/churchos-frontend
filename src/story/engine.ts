@@ -1,0 +1,366 @@
+/* eslint-disable no-loop-func -- the routines below are generators that never run in parallel */
+import * as THREE from 'three';
+import cues from '../data/story.cues.json';
+import { act, Doing, face, go, Mind, Step, until, wait } from '../people/mind';
+import { Ground, Spot } from '../people/ground';
+import { Body, loadBody, Look, Person } from '../people/person';
+import { Cues, Voices } from '../people/voices';
+import { loadEnvironment } from '../xr/assets';
+import { CUBIT, EYE, solid } from '../xr/plan';
+import { createSound, Sound } from '../xr/sound';
+import { createStage } from '../xr/stage';
+import { buildSetting, buildWorld, makeKit, tentShape, World } from '../xr/world';
+import { answer, fresh, greet, heard, line, Line, Memory, note, offer, seeStore, suggest, Who } from './story';
+import { Thing, Things } from './things';
+import { BENCH, blockedAt, buildWorkshop, COILS, HEARTH, LOGS, LOOM, SPIN, STONE, STOOL, STORE } from './workshop';
+
+export type Name = 'guide' | 'weaver' | 'smith' | 'elder';
+export interface View {
+  caption: Line | null; near: Who | null; ask: Line[]; holding: Thing | null; inspecting: boolean; canOffer: Who | null; look: Thing | null; canOpen: boolean; canGo: boolean; place: Memory['place']; session: 'none' | 'vr' | 'ar'; third: boolean;
+}
+export interface StoryEngine {
+  ask(id: string): void; question(text: string): void; offer(): void; putBack(): void; inspect(on: boolean): void; use(): void; addressNearest(): void; finished(): Promise<void>; back(): Promise<void>; replay(): void;
+  pause(on: boolean): void; setSound(on: boolean): void; third(on: boolean): void; enterVR(): Promise<void>; enterAR(overlay: HTMLElement, size: 'table' | 'life'): Promise<void>; arSize(kind: 'table' | 'life' | 'smaller' | 'larger'): number; dispose(): void;
+  stats(): { calls: number; triangles: number; fps: number; frames: number[] }; state(): Record<string, unknown>; manual(on: boolean): void; step(dt: number): void; sim(dt: number): void; look(yaw: number, pitch: number): void; put(x: number, z: number): void; lab(name: string): void; camera(from: [number, number, number] | null, to?: [number, number, number]): void; log(): { t: number; what: string }[];
+}
+interface Options { onView(v: View): void; onFade(text: string | null): void; onSession(m: 'none' | 'vr' | 'ar'): void; reducedMotion: boolean; fullQuality: boolean }
+
+const CROWD: Look[] = [
+  { tunic: '#8d7352', scarf: '#d9cbb0', sash: '#4c2f22' }, { tunic: '#6d5a48', scarf: '#8a4b34', sash: '#c9b185' }, { tunic: '#c9b48e', scarf: '#5b6b7a', sash: '#6a2b22' }, { tunic: '#4c5b63', scarf: '#d6c6a4', sash: '#8d6b3c' },
+  { tunic: '#a4633f', scarf: '#e4d8bf', sash: '#33261d' }, { tunic: '#b7a27c', scarf: '#6d3228', sash: '#574632' }, { tunic: '#6f6a4e', scarf: '#c7b38c', sash: '#7c3427' }, { tunic: '#d8c8a6', scarf: '#3f4d63', sash: '#8a5a32' },
+];
+
+export const createStory = async (host: HTMLElement, o: Options): Promise<StoryEngine> => {
+  const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no-graphics'); probe.getExtension('WEBGL_lose_context')?.loseContext();
+  const coarse = window.matchMedia('(pointer: coarse)').matches, detail = coarse ? 'light' : 'full';
+  const [{ textures: t, heights }, stage] = await Promise.all([loadEnvironment(), Promise.resolve(createStage(host, coarse))]);
+  const { renderer, scene, sky, camera, rig } = stage, clock = { value: 0 }, kit = makeKit(t, clock);
+  const [helper, crafts, smithy, farMan, farWoman, farChild, farSmith] = await Promise.all([loadBody('guide', true, t), loadBody('weaver', true, t), loadBody('smith', true, t), loadBody('guide', false, t), loadBody('weaver', false, t), loadBody('child', false, t), loadBody('smith', false, t)]);
+  const elderBody = await loadBody('elder', true, t).catch(() => null);
+
+  // Everything of the place itself hangs on one group, so AR can set it on a table
+  const place = new THREE.Group(); scene.add(place);
+  const land = buildSetting(t, heights, detail, kit, false); scene.add(land.setting);
+  const shop = buildWorkshop(t, kit, tentShape, stage.golden); place.add(shop.group);
+  const sun = new THREE.DirectionalLight('#ffd9a8', 4.3); sun.position.set(34, 21, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 90 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+  const skyLight = new THREE.HemisphereLight('#b9cdea', '#d8b083', 1.35); scene.add(sun, sun.target, skyLight);
+
+  const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, undefined, 2), smith: new Person(smithy, undefined, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
+  const crowdSet = new Set<Person>(), crowd: { person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
+  Object.values(people).forEach(p => place.add(p.object));
+  let ground = new Ground(-32, -30, 44, 30, 0.25, blockedAt), memory: Memory = fresh();
+  const things = new Things(), dist = (a: { x: number; z: number }, x: number, z: number) => Math.hypot(a.x - x, a.z - z);
+  const spot = (id: string, name: string, x: number, y: number, z: number, reading?: string) => things.add(id, name, [x, y, z], reading);
+  spot('scarlet', 'Scarlet thread', STOOL.x + 0.02, STOOL.top, STOOL.z); spot('blue', 'Blue thread', 5.45, 0.42, 2.5);
+  spot('spindle', 'Spindle', BENCH.x + 0.95, BENCH.top, BENCH.z + 0.25, 'spindle'); spot('gold', 'Gold jewellery', BENCH.x + 0.55, BENCH.top, BENCH.z - 0.15, 'gold'); spot('mirror', 'Bronze mirror', BENCH.x + 0.1, BENCH.top, BENCH.z + 0.2, 'mirror');
+  spot('board', 'Piece of acacia', BENCH.x - 0.95, BENCH.top, BENCH.z + 0.25, 'board'); spot('linen', 'Fine linen', BENCH.x - 0.5, BENCH.top, BENCH.z - 0.2, 'linen'); spot('goat', 'Goat hair cloth', BENCH.x - 1.0, BENCH.top, BENCH.z - 0.2, 'goat'); spot('hammer', 'Hammer', BENCH.x - 0.3, BENCH.top, BENCH.z + 0.28, 'hammer');
+  ['coil1', 'coil2', 'coil3'].forEach((id, i) => spot(id, 'Coil of cord', COILS.x, i * 0.14, COILS.z, 'cord')); spot('wood', 'Firewood', LOGS.x - 0.1, 0.46, LOGS.z + 0.1); spot('bundle', 'Bundle of thread', 17, 0, -5);
+
+  // ---- The visitor
+  const visitor = { x: 15.4, z: 0.9, yaw: Math.PI / 2, pitch: -0.02, path: [] as Spot[], still: 0 }, avatar = new Person({ ...farSmith }, { tunic: '#5f7078', scarf: '#cdbd9d', sash: '#3b2a20' }, 9); avatar.object.visible = false; place.add(avatar.object);
+  let third = false, now = 0, paused = false, manual = false, mode: 'none' | 'vr' | 'ar' = 'none', inspecting = false, spin = [0, 0], talking: Name | null = null, silence = 0, sound: Sound | null = null, world: World | null = null, wantSound = false, override: { from: THREE.Vector3; to: THREE.Vector3 } | null = null, ledToStore = false, canGo = false, labOn = false;
+  const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(now * 100) / 100, what }); if (events.length > 600) events.shift(); };
+  const left: Partial<Record<Name, number>> = {}, eye = new THREE.Vector3(); let caption: Line | null = null, viewKey = '';
+  const who = (n: Name) => n as Who;
+  const voices = new Voices('morning', cues as unknown as Cues, () => sound, l => { caption = l ? line(l.id) : null; if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => now);
+  const say = (n: Name, id: string) => { note(memory, id); if (id === 'building') canGo = true; const l = line(id); return voices.say(l, people[n]); };
+  const toVisitor = (p: Person) => p.distance(visitor.x, visitor.z);
+  const sees = (p: Person) => { const a = Math.atan2(visitor.x - p.x, visitor.z - p.z) - p.object.rotation.y; return Math.cos(a) > 0.15; };
+  const around = { get ground() { return ground; }, visitor: (): Spot => [visitor.x, visitor.z], blockedByVisitor: (p: Person) => { if (p === people.guide && !voices.now && !heard(memory, 'excuse')) say('guide', 'excuse'); p.gaze = eye; } };
+  const walk = (p: Person, x: number, z: number, pace?: number, near?: number) => go(p, around, x, z, pace, near);
+  Object.values(people).concat(avatar).forEach(p => { p.blocked = (x, z, self) => {
+    let px = 0, pz = 0; const push = (ox: number, oz: number, r: number) => { const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d > 0.01 && d < r) { const f = (r - d) / r * 1.5; px += dx / d * f - dz / d * f * 0.6; pz += dz / d * f + dx / d * f * 0.6; } };
+    Object.values(people).forEach(q => { if (q !== self && q.object.visible) push(q.x, q.z, 0.95); }); crowd.forEach(c => { if (c.person !== self) push(c.person.x, c.person.z, 0.95); }); if (self !== avatar) push(visitor.x, visitor.z, crowdSet.has(self) ? 3.4 : 0.9); return [px, pz];
+  }; });
+
+  // ---- What people do all morning, whether or not anyone is watching
+  const speak = (n: Name, id: string, reach = 18): Step => { let started = false, over = false; return () => { if (!started) { if (voices.now || talking || toVisitor(people[n]) > reach || memory.place !== 'camp') return true; started = true; people[n].act = people[n].act === 'carry' ? 'carry' : 'talk'; say(n, id).then(() => { over = true; if (people[n].act === 'talk') people[n].act = 'rest'; }); } return over; }; };
+  const once = (f: () => void): Step => () => { f(); return true; };
+  const during = (s: Step, f: (dt: number) => void): Step => dt => { f(dt); return s(dt); };
+  function* lift(n: Name, id: string): Doing { const p = people[n], th = things.get(id); if (th.holder) return; yield face(p, th.at[0], th.at[2]); p.aim = new THREE.Vector3(...th.at); p.act = 'place'; yield wait(0.95); if (things.take(id, n)) record(`${n} takes ${id}`); p.act = things.heldBy(n) ? 'carry' : 'rest'; yield wait(0.5); }
+  function* lay(n: Name, x: number, y: number, z: number): Doing { const p = people[n], th = things.heldBy(n); if (!th) return; yield face(p, x, z); p.aim = new THREE.Vector3(x, y, z); p.act = 'place'; yield wait(1.0); things.put(th.id, [x, y, z]); shop.objects[th.id].rotation.set(0, p.object.rotation.y, 0); record(`${n} puts down ${th.id}`); sound?.tap('wood', [x, y, z], 0.5); yield wait(0.35); p.act = 'rest'; p.aim = null; yield wait(0.4); }
+  /** Walk ahead of the visitor, look back, and wait a while if they fall behind. */
+  function* lead(x: number, z: number): Doing {
+    const p = people.guide; let glance = 0, waited = false;
+    for (;;) {
+      let behind = 0; const s = walk(p, x, z, 1.05, 0.4); let arrived = false;
+      yield during(dt => { arrived = s(dt); behind = toVisitor(p) > 6.2 ? behind + dt : 0; return arrived || behind > 0.8; }, dt => { glance += dt; p.gaze = glance % 4.2 < 1.1 ? eye : null; });
+      if (arrived || waited) { if (!arrived) yield walk(p, x, z); break; }
+      p.stop(); yield face(p, visitor.x, visitor.z); p.gaze = eye; const carrying = Boolean(things.heldBy('guide')); if (!carrying) p.act = 'beckon'; yield speak('guide', 'wait'); if (!carrying) p.act = 'rest';
+      yield until(() => toVisitor(p) < 4.2, 9); waited = true; if (toVisitor(p) < 4.2) yield speak('guide', 'there'); else { yield speak('guide', 'later', 30); }
+      p.gaze = null;
+    }
+    p.gaze = null;
+  }
+  const benchSpot: Record<string, [number, number]> = { coil1: [-0.55, -0.02], coil2: [0.3, -0.28], coil3: [-0.05, -0.28] };
+  function* guideDay(): Doing {
+    const p = people.guide; let n = 0;
+    if (!memory.met.includes('guide')) {
+      yield during(walk(p, 12.3, 1.9, 1.0), () => { p.gaze = toVisitor(p) < 8 ? eye : null; p.smile = toVisitor(p) < 7 ? 0.8 : 0; });
+      if (toVisitor(p) < 7) { yield face(p, visitor.x, visitor.z); yield wait(0.5); memory.met.push('guide'); yield speak('guide', 'intro'); p.smile = 0.35; yield wait(0.5); yield speak('guide', 'come'); yield* lead(BENCH.x + 0.3, BENCH.z + 1.15); }
+    }
+    for (;; n++) {
+      const id = `coil${n % 3 + 1}`, [bx, bz] = benchSpot[id];
+      p.smile = 0.1; p.gaze = null;
+      if (things.heldBy('guide')?.id.startsWith('coil')) {
+        yield walk(p, BENCH.x + bx, BENCH.z + 1.05); if (!heard(memory, 'where')) { yield speak('weaver', 'where'); yield during(wait(0.3), () => { p.gaze = people.weaver.headAt(); }); }
+        yield* lay('guide', BENCH.x + bx, BENCH.top, BENCH.z + bz);
+        if (heard(memory, 'where') && !heard(memory, 'twice')) { yield face(p, people.weaver.x, people.weaver.z); p.gaze = people.weaver.headAt(); yield speak('guide', 'once'); yield speak('weaver', 'twice'); p.smile = 0.9; yield wait(1.4); p.smile = 0.1; p.gaze = null; }
+      }
+      yield wait(1.5); yield walk(p, 6.4, -2.0); yield speak('smith', 'wood'); yield during(wait(0.4), () => { p.gaze = people.smith.headAt(); }); yield speak('guide', 'bring'); p.gaze = null;
+      if (things.get('wood').holder === null && shop.objects.wood.visible) {
+        yield walk(p, LOGS.x - 0.4, LOGS.z + 1.45); yield* lift('guide', 'wood'); yield walk(p, HEARTH.x + 0.9, HEARTH.z + 1.05); yield face(p, HEARTH.x, HEARTH.z); p.aim = new THREE.Vector3(HEARTH.x, 0.35, HEARTH.z); p.act = 'place'; yield wait(1.0);
+        things.put('wood'); shop.objects.wood.visible = false; shop.feed(); record('guide feeds the fire'); p.act = 'rest'; yield during(wait(2.4), () => { p.gaze = new THREE.Vector3(HEARTH.x, 0.5, HEARTH.z); }); p.gaze = null;
+      }
+      yield walk(p, LOOM.x + 1.05, LOOM.z + 0.7); yield face(p, LOOM.x, LOOM.z + 0.7); yield during(act(p, 'cloth', 8), () => { p.gaze = new THREE.Vector3(LOOM.x, 1.45 + Math.sin(now * 0.6) * 0.3, LOOM.z + 0.6); }); p.gaze = null; yield wait(1.2);
+      if (things.get(id).holder === null && Math.abs(things.get(id).at[1] - BENCH.top) < 0.05) { yield walk(p, BENCH.x + bx, BENCH.z + 1.05); yield* lift('guide', id); yield walk(p, LOOM.x + 1.0, LOOM.z + 1.9); yield* lay('guide', LOOM.x + 0.5, 0, LOOM.z + 2.05); }
+      yield walk(p, 6.9, 0.6); yield face(p, 20, 4); yield during(wait(6), () => { p.gaze = new THREE.Vector3(20, 1.5, 4 + Math.sin(now * 0.4) * 9); }); yield during(wait(4), () => { p.gaze = new THREE.Vector3(-60, 40, -20); }); p.gaze = null;
+      const next = things.get(`coil${(n + 1) % 3 + 1}`);
+      if (next.holder === null) { yield walk(p, next.at[0] + (next.at[0] > 5 ? -0.9 : 0.7), next.at[2] + (next.at[0] > 5 ? -0.35 : -0.1)); yield* lift('guide', next.id); if (next.at[0] < 5) { yield walk(p, COILS.x - 0.9, COILS.z - 0.3); yield* lay('guide', ...next.home); } }
+      if (shop.objects.wood.visible === false) shop.objects.wood.visible = toVisitor(people.smith) > 3; // more has been cut
+      if (!shop.objects.wood.visible) shop.objects.wood.visible = true;
+    }
+  }
+  function* weaverDay(): Doing {
+    const p = people.weaver;
+    for (;;) {
+      yield walk(p, SPIN.x, SPIN.z); yield face(p, 9, 2.4); yield during(act(p, 'spin', 17 + (now * 7) % 9), () => { p.gaze = Math.sin(now * 0.35) > 0.93 && toVisitor(p) < 7 && sees(p) ? eye : null; }); p.gaze = null;
+      p.act = 'offer'; yield during(wait(3.6), () => { p.gaze = p.between().add(new THREE.Vector3(0, -0.05, 0)); }); p.act = 'rest'; p.gaze = null; // holds the thread up to look at it
+      yield face(p, STOOL.x, STOOL.z); yield during(act(p, 'cloth', 3), () => undefined);
+      yield walk(p, LOOM.x + 1.0, LOOM.z - 0.55); yield face(p, LOOM.x, LOOM.z - 0.55); yield during(act(p, 'cloth', 11), () => { p.gaze = new THREE.Vector3(LOOM.x, 1.4, LOOM.z - 0.5 + Math.sin(now * 1.1) * 0.3); }); p.gaze = null; yield wait(1.3);
+    }
+  }
+  function* smithDay(): Doing {
+    const p = people.smith;
+    for (;;) {
+      yield walk(p, STONE.x, STONE.z + 0.95); yield face(p, STONE.x, STONE.z); yield act(p, 'hammer', 13); p.act = 'rest'; yield during(wait(2.6), () => { p.gaze = new THREE.Vector3(STONE.x, STONE.top, STONE.z); }); yield act(p, 'hammer', 9); p.gaze = null;
+      yield walk(p, HEARTH.x - 0.75, HEARTH.z + 1.05); yield face(p, HEARTH.x, HEARTH.z); yield act(p, 'cloth', 4); yield during(wait(2), () => { p.gaze = people.guide.headAt(); }); p.gaze = null;
+    }
+  }
+  function* elderDay(): Doing { // someone who has not heard the news
+    const p = people.elder; let n = 0;
+    for (;; n++) {
+      p.object.position.set(19.2, 0, -5.4); yield wait(n ? 38 : 24); things.take('bundle', 'elder'); p.act = 'carry'; yield walk(p, 6.4, 0.2, 0.85); yield walk(p, SPIN.x + 1.75, SPIN.z - 0.9, 0.8);
+      const w = people.weaver; yield face(p, w.x, w.z); p.gaze = w.headAt();
+      if (!minds.weaver.busy && w.distance(p.x, p.z) < 4) { minds.weaver.interrupt(refuseElder()); yield wait(5.2); p.nod = 1; p.smile = 0.7; yield wait(1.6); } else { yield wait(2); }
+      p.gaze = null; yield walk(p, 10, 0.4, 0.85); yield walk(p, 19.2, -5.4, 0.85); p.smile = 0; things.put('bundle'); p.act = 'rest';
+    }
+  }
+  function* refuseElder(): Doing { const p = people.weaver, e = people.elder; yield face(p, e.x, e.z); p.gaze = e.headAt(); p.smile = 0.9; p.act = 'refuse'; p.shake = 0.8; const line_ = speak('weaver', 'another'); let first = true; yield during(line_, () => { if (first) first = false; p.act = 'refuse'; }); yield wait(1.4); p.act = 'rest'; p.smile = 0.2; p.gaze = null; }
+
+  // ---- Meeting the visitor
+  function* attend(n: Name, ids: string[]): Doing {
+    const p = people[n], carrying = things.heldBy(n); talking = n; silence = 0; p.stop(); p.act = carrying ? 'carry' : 'rest';
+    yield during(face(p, visitor.x, visitor.z), () => { p.gaze = eye; }); p.smile = 0.7;
+    const rest = () => { p.act = carrying ? 'carry' : 'rest'; };
+    for (const id of ids) {
+      if (id === 'decline') { p.act = 'refuse'; p.shake = 0.55; p.smile = 1; }
+      let over = false; say(n, id).then(() => { over = true; });
+      yield () => { p.gaze = eye; if (id !== 'decline' && !carrying) p.act = 'talk'; return over || toVisitor(p) > 5; };
+      if (toVisitor(p) > 5) { voices.hush(); break; }
+      if (id === 'decline2') { rest(); yield* showStore(); }
+      if (id === 'gift') { const th = things.heldBy('visitor'); if (th && things.give(th.id, 'visitor', 'weaver')) { memory.gifted = true; inspecting = false; p.act = 'carry'; p.nod = 1; yield wait(2.2); yield walk(p, STOOL.x - 0.9, STOOL.z - 0.2); yield* lay('weaver', STOOL.x, STOOL.top + 0.09, STOOL.z); } }
+      if (id === 'store') { rest(); yield* takeToStore(); }
+      yield wait(0.35);
+    }
+    rest(); silence = 0; tell();
+    yield () => { p.gaze = eye; p.face = Math.atan2(visitor.x - p.x, visitor.z - p.z); return toVisitor(p) > 3.9 || silence > 7 || pending !== null; };
+    p.gaze = null; p.smile = 0.15; p.face = null; if (talking === n) talking = null; tell();
+  }
+  function* showStore(): Doing { const p = people.weaver; ledToStore = true; p.act = 'beckon'; yield wait(1.1); p.act = 'rest'; yield walk(p, STORE.x + 1.75, STORE.z - 0.6); yield face(p, STORE.x, STORE.z); p.act = 'cloth'; yield wait(0.8); shop.draw(); sound?.tap('cloth', [STORE.x, 0.7, STORE.z]); record('the store is uncovered'); yield wait(1.2); p.act = 'point'; p.aim = new THREE.Vector3(STORE.x, 0.4, STORE.z + 0.8); yield until(() => toVisitor(p) < 4, 10); let over = false; say('weaver', 'reveal').then(() => { over = true; }); yield until(() => over, 9); p.act = 'rest'; p.aim = null; yield wait(1.5); if (toVisitor(p) < 5) memory.seenStore = true; if (memory.seenStore && !heard(memory, 'explain')) { talking = null; minds.guide.interrupt(explain()); } }
+  function* takeToStore(): Doing { const p = people.guide; ledToStore = true; yield* lead(STORE.x + 1.8, STORE.z + 0.9); yield face(p, STORE.x, STORE.z); if (!things.heldBy('guide')) { p.act = 'point'; p.aim = new THREE.Vector3(STORE.x, 0.4, STORE.z); } shop.draw(); yield wait(2.2); p.act = things.heldBy('guide') ? 'carry' : 'rest'; p.aim = null; }
+  function* explain(): Doing { const p = people.guide; yield walk(p, STORE.x + 2.0, STORE.z + 1.3, 1.25, 0.6); yield* attend('guide', heard(memory, 'found') || ledToStore ? ['explain'] : ['found', 'explain']); }
+  let pending: { n: Name; ids: string[] } | null = null;
+  const address = (n: Name, ids?: string[]) => {
+    const p = people[n], behind = !sees(p), away = left[n] ?? 0; let list = ids;
+    if (!list) { const g = greet(memory, who(n), { behind, awayFor: away }); list = g ? (g === 'intro' ? ['intro', 'come'] : [g]) : voices.now && talking === n ? [] : []; }
+    if (voices.now) { const cut = voices.now; voices.hush(); record(`interrupted ${cut.id}`); if (talking === n && ids && cut.who === n && !heard(memory, 'goon') && !['intro', 'come'].includes(cut.id)) list = ['goon', ...list]; }
+    if (talking && talking !== n) { minds[talking].drop(); talking = null; }
+    record(`visitor to ${n}: ${list.join(',') || 'attention'}`); minds[n].interrupt(attend(n, list));
+  };
+  const minds: Record<Name, Mind> = { guide: new Mind(people.guide, guideDay), weaver: new Mind(people.weaver, weaverDay), smith: new Mind(people.smith, smithDay), elder: new Mind(people.elder, elderDay) };
+
+  // ---- People further off
+  const far = [farMan, farWoman, farWoman, farMan, farSmith], errands: Spot[] = [[14, -6], [12, 8], [21, 11], [26, -1], [-8, 6.5], [-9, -5], [1, -10], [9.5, -11], [29, 7], [29, -6.5], [16, 14.5], [-17, 3], [6, 16], [20, -13]];
+  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.2, 14), new THREE.MeshStandardMaterial({ color: '#9c7440', roughness: 1, normalMap: t.goatNormal }));
+  const addFar = (body: Body, look: Look, seed: number, day: (p: Person) => Doing, x: number, z: number, carry = false) => { const p = new Person(body, look, seed); p.object.position.set(x, 0, z); p.blocked = people.guide.blocked; const load = carry ? basket.clone() : null; if (load) place.add(load); place.add(p.object); crowdSet.add(p); crowd.push({ person: p, mind: new Mind(p, () => day(p)), load, wait: 0 }); return p; };
+  const roam = (seed: number, carry: boolean) => function* day(p: Person): Doing { let k = seed; for (;;) { k = (k * 5 + 3) % errands.length; if (carry) p.act = 'carry'; yield walk(p, errands[k][0], errands[k][1], 0.85 + (seed % 5) * 0.09, 0.6); yield wait(2 + (k * 3) % 9); } };
+  for (let i = 0; i < (coarse ? 6 : 11); i++) addFar(far[i % far.length], CROWD[i % CROWD.length], 10 + i * 1.7, roam(i * 3 + 1, i % 3 === 0), errands[(i * 5) % errands.length][0], errands[(i * 5) % errands.length][1], i % 3 === 0);
+  const chat = (ox: number, oz: number, first: boolean) => function* day(p: Person): Doing { for (;;) { yield during(face(p, ox, oz), () => undefined); yield during(wait(3.4), () => { p.act = (Math.floor(now / 3.4) % 2 === 0) === first ? 'beckon' : 'rest'; p.gaze = new THREE.Vector3(ox, 1.5, oz); }); } };
+  addFar(farMan, CROWD[2], 31, chat(12.9, -9.4, true), 11.8, -9.9); addFar(farWoman, CROWD[5], 32, chat(11.8, -9.9, false), 12.9, -9.4);
+  addFar(farWoman, CROWD[4], 33, function* cook(p): Doing { for (;;) { yield face(p, 14.8, 7.9); yield act(p, 'cloth', 9); yield wait(3); } }, 14.2, 7.3);
+  for (let i = 0; i < 3; i++) addFar(farChild, CROWD[(i * 3 + 4) % 8], 40 + i, function* play(p): Doing { let a = i * 2.1; for (;;) { a += 0.9; yield walk(p, 24.5 + Math.cos(a) * 2.7, 13.5 + Math.sin(a) * 2.2, 2.3 + i * 0.12, 0.7); if (Math.sin(a * 1.7 + i) > 0.93) yield wait(1.4); } }, 24 + i, 12.4 + i);
+
+  const settle = () => { // where everyone is when the morning begins
+    voices.hush(); talking = null; things.reset(); memory = fresh(); shop.cover(); shop.objects.wood.visible = true; ledToStore = canGo = inspecting = false; Object.keys(left).forEach(k => delete left[k as Name]);
+    people.guide.object.position.set(9.6, 0, 4.4); people.guide.object.rotation.y = 1.2; people.weaver.object.position.set(SPIN.x, 0, SPIN.z); people.weaver.object.rotation.y = 1.5; people.smith.object.position.set(STONE.x, 0, STONE.z + 0.95); people.smith.object.rotation.y = Math.PI; people.elder.object.position.set(19.2, 0, -5.4);
+    things.take('coil1', 'guide'); (Object.keys(people) as Name[]).forEach(n => { people[n].act = 'rest'; people[n].gaze = null; people[n].smile = 0; people[n].stop(); }); people.guide.act = 'carry';
+    minds.guide.restart(guideDay); minds.weaver.restart(weaverDay); minds.smith.restart(smithDay); minds.elder.restart(elderDay); visitor.x = 15.4; visitor.z = 0.9; visitor.yaw = Math.PI / 2; visitor.pitch = -0.02; visitor.path = [];
+  };
+  settle();
+
+  // ---- Looking, walking and touching
+  const el = renderer.domElement, pointer = new THREE.Vector2(), ray = new THREE.Raycaster(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), keys = new Set<string>();
+  const forward = () => new THREE.Vector3(-Math.sin(visitor.yaw), 0, -Math.cos(visitor.yaw));
+  const personAt = (x: THREE.Object3D | null): Name | null => { for (let q = x; q; q = q.parent) { const n = (Object.keys(people) as Name[]).find(k => people[k].object === q); if (n) return n; } return null; };
+  const thingAt = (x: THREE.Object3D | null): string | null => { for (let q = x; q; q = q.parent) if (q.userData.thing) return q.userData.thing as string; return null; };
+  const approach = (x: number, z: number, gap: number) => { const d = dist(visitor, x, z), k = Math.max(0, (d - gap) / d); visitor.path = ground.path([visitor.x, visitor.z], [visitor.x + (x - visitor.x) * k, visitor.z + (z - visitor.z) * k]) || []; };
+  const pick = (id: string) => {
+    if (id === 'coil1' || id === 'coil2' || id === 'coil3' || id === 'wood' || id === 'bundle') { address('guide', id.startsWith('coil') ? ['cord'] : undefined); return; }
+    const th = things.get(id); if (th.holder && th.holder !== 'visitor') return; if (dist(visitor, th.at[0], th.at[2]) > 3) { approach(th.at[0], th.at[2], 1.3); after = () => pick(id); return; }
+    if (th.holder === 'visitor') { inspecting = !inspecting; tell(); return; }
+    const had = things.heldBy('visitor'); if (had) things.put(had.id); things.take(id, 'visitor'); inspecting = true; spin = [0.5, 0.4]; record(`visitor takes ${id}`);
+    if (id === 'scarlet' && toVisitor(people.weaver) < 4.5 && !minds.weaver.busy && !heard(memory, 'side')) { if (!memory.met.includes('weaver')) memory.met.push('weaver'); address('weaver', ['side']); } else if (th.reading && toVisitor(people.guide) < 9 && !heard(memory, th.reading) && !voices.now) { note(memory, th.reading); say('guide', th.reading); people.guide.gaze = eye; }
+    tell();
+  };
+  let after: (() => void) | null = null;
+  const choose = () => {
+    after = null;
+    if (mode === 'ar') { anchorHere(); return; }
+    const seen = ray.intersectObjects(place.children, true).filter(h => { for (let q: THREE.Object3D | null = h.object; q; q = q.parent) if (!q.visible) return false; return h.object !== shop.thread && !(h.object as THREE.Sprite).isSprite; })[0];
+    if (seen) {
+      const id = thingAt(seen.object), n = personAt(seen.object);
+      if (id) { pick(id); return; }
+      if (n && n !== 'elder') { if (seen.distance < 4.2 || mode === 'vr') address(n); else { approach(people[n].x, people[n].z, 1.9); after = () => address(n); } return; }
+      if (seen.object === shop.veil && dist(visitor, STORE.x, STORE.z) < 4.5) { openStore(); return; }
+    }
+    const p = ray.ray.intersectPlane(flat, hit) ? hit : null; if (!p || p.distanceTo(eye) > 45) return; place.worldToLocal(p); visitor.path = ground.path([visitor.x, visitor.z], [p.x, p.z]) || [];
+  };
+  const openStore = () => { shop.draw(); sound?.tap('cloth', [STORE.x, 0.7, STORE.z]); record('visitor uncovers the store'); };
+  let drag: { id: number; x: number; y: number; moved: number } | null = null;
+  const down = (e: PointerEvent) => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; el.setPointerCapture(e.pointerId); host.focus({ preventScroll: true }); };
+  const move = (e: PointerEvent) => { if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved < 6) return; if (inspecting) { spin[0] += dx * 0.012; spin[1] += dy * 0.012; } else { visitor.yaw += dx * 0.0042; visitor.pitch = THREE.MathUtils.clamp(visitor.pitch + dy * 0.0042, -1.35, 1.3); } };
+  const up = (e: PointerEvent) => { if (drag && drag.moved < 6 && !paused) { const b = el.getBoundingClientRect(); pointer.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); scene.updateMatrixWorld(); ray.setFromCamera(pointer, camera); choose(); } drag = null; };
+  const cancel = () => { drag = null; };
+  el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); el.addEventListener('lostpointercapture', cancel);
+  const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyR'];
+  const keydown = (e: KeyboardEvent) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (MOVES.includes(e.code)) { keys.add(e.code); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) use(); } else if (e.code === 'KeyT' && !e.repeat) address(nearest() || 'guide'); };
+  const keyup = (e: KeyboardEvent) => keys.delete(e.code), blur = () => keys.clear();
+  host.addEventListener('keydown', keydown); host.addEventListener('keyup', keyup); host.addEventListener('blur', blur);
+
+  /** What is in front of the visitor and close enough to touch. */
+  const facing = (x: number, z: number, wide = 0.75) => { const f = forward(), dx = x - visitor.x, dz = z - visitor.z, d = Math.hypot(dx, dz) || 1; return (dx * f.x + dz * f.z) / d > wide; };
+  const nearest = (): Name | null => (['guide', 'weaver', 'smith'] as Name[]).filter(n => people[n].object.visible && toVisitor(people[n]) < 3.2 && facing(people[n].x, people[n].z, 0.55)).sort((a, b) => toVisitor(people[a]) - toVisitor(people[b]))[0] || null;
+  const looked = (): Thing | null => (memory.place !== 'camp' ? null : things.list().filter(th => !th.holder && !/coil|wood|bundle/.test(th.id) && dist(visitor, th.at[0], th.at[2]) < 2.3 && facing(th.at[0], th.at[2], 0.86)).sort((a, b) => dist(visitor, a.at[0], a.at[2]) - dist(visitor, b.at[0], b.at[2]))[0] || null);
+  const use = () => { const held = things.heldBy('visitor'), n = nearest(); if (held && n && !inspecting) { api.offer(); return; } if (held) { inspecting = !inspecting; tell(); return; } const th = looked(); if (th) { pick(th.id); return; } if (dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z)) { openStore(); return; } if (n) address(n); };
+  const tell = () => {
+    const near = talking ? who(talking) : nearest() ? who(nearest() as Name) : null, holding = things.heldBy('visitor'), quiet = !voices.now;
+    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, place: memory.place, session: mode, third };
+    const key = JSON.stringify([v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
+  };
+
+  // ---- Headset and AR
+  const sign = document.createElement('canvas'); sign.width = 1024; sign.height = 256; const signMap = new THREE.CanvasTexture(sign), panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.275), new THREE.MeshBasicMaterial({ map: signMap, transparent: true, depthTest: false, toneMapped: false })); panel.renderOrder = 9; panel.visible = false; panel.position.set(0, -0.42, -1.5); let signFor = '';
+  const paint = () => { const text = caption ? `${caption.who === 'guide' ? 'Helper' : caption.who === 'weaver' ? 'Craftswoman' : 'Metalworker'}: ${caption.text}` : ''; if (text === signFor) return; signFor = text; const c = sign.getContext('2d') as CanvasRenderingContext2D; c.clearRect(0, 0, 1024, 256); if (text) { c.fillStyle = 'rgba(20,14,10,.86)'; c.beginPath(); c.roundRect(0, 0, 1024, 256, 28); c.fill(); c.fillStyle = '#f7ecd9'; c.font = '40px Inter, sans-serif'; let row = '', y = 62; text.split(' ').forEach(w => { if (c.measureText(`${row}${w} `).width > 940) { c.fillText(row, 42, y); row = ''; y += 50; } row += `${w} `; }); c.fillText(row, 42, y); } signMap.needsUpdate = true; panel.visible = mode === 'vr' && Boolean(text); };
+  const beam = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -6)]), m4 = new THREE.Matrix4(), turned = [false, false];
+  const hands = [0, 1].map(i => { const c = renderer.xr.getController(i), l = new THREE.Line(beam, new THREE.LineBasicMaterial({ color: '#ffb866' })); l.visible = false; c.add(l); c.addEventListener('connected', () => { l.visible = mode === 'vr'; }); c.addEventListener('disconnected', () => { l.visible = false; });
+    c.addEventListener('select', () => { m4.identity().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(m4); choose(); }); c.addEventListener('squeeze', () => use()); rig.add(c); return c; });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.13, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb866' })); ring.matrixAutoUpdate = false; ring.visible = false; scene.add(ring);
+  let source: XRHitTestSource | null = null, lastHit: XRHitTestResult | null = null, anchor: XRAnchor | null = null, scale = 1; const kept = { fog: scene.fog, background: scene.background };
+  const setScale = (s: number) => { scale = THREE.MathUtils.clamp(s, 0.01, 1); place.scale.setScalar(scale); return scale; };
+  const anchorHere = () => { if (!ring.visible) return; place.position.setFromMatrixPosition(ring.matrix); if (scale === 1) { place.position.x -= SPIN.x + 1.6; place.position.z -= SPIN.z; } place.visible = true; anchor?.delete(); anchor = null; lastHit?.createAnchor?.()?.then(a => { anchor = a; }).catch(() => undefined); };
+  const setMode = (m: 'none' | 'vr' | 'ar') => { mode = m; const ar = m === 'ar'; land.setting.visible = sky.visible = !ar; scene.fog = ar ? null : kept.fog; scene.background = kept.background; place.visible = !ar; ring.visible = false; hands.forEach(c => { c.children[0].visible = m === 'vr'; }); if (!ar) { setScale(1); place.position.set(0, 0, 0); place.quaternion.identity(); crowd.forEach(c => { c.person.object.visible = true; if (c.load) c.load.visible = true; }); } else crowd.forEach(c => { c.person.object.visible = false; if (c.load) c.load.visible = false; }); paint(); o.onSession(m); tell(); };
+  const begin = async (kind: 'immersive-vr' | 'immersive-ar', init: XRSessionInit) => {
+    if (!navigator.xr) throw new Error('unsupported'); const wasThird = third, session = await navigator.xr.requestSession(kind, init); third = false; avatar.object.visible = false; renderer.xr.setReferenceSpaceType(kind === 'immersive-ar' ? 'local' : 'local-floor');
+    session.addEventListener('end', () => { source?.cancel(); source = null; anchor = null; third = wasThird; setMode('none'); camera.position.set(0, EYE, 0); rig.rotation.y = 0; resize(); });
+    camera.clearViewOffset(); if (kind === 'immersive-ar') { rig.position.set(0, 0, 0); rig.rotation.y = 0; } camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); try { await renderer.xr.setSession(session); } catch (x) { await session.end().catch(() => undefined); throw x; } setMode(kind === 'immersive-ar' ? 'ar' : 'vr'); return session;
+  };
+
+  // ---- Every frame
+  const resize = () => { if (renderer.xr.isPresenting) return; const w = host.clientWidth || 1, h = host.clientHeight || 1; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 76 : 62; camera.updateProjectionMatrix(); };
+  const observer = new ResizeObserver(resize); observer.observe(host); camera.position.set(0, EYE, 0); camera.add(panel); resize();
+  const held = new THREE.Vector3(), tmp = new THREE.Vector3(), steps = new Map<Person, number>(); let hum: ((l: number) => void) | null = null, bob = 0, walked = 0, strikes = 0, tellAt = 0;
+  const footfalls = (p: Person) => { if (steps.get(p) !== p.steps) { steps.set(p, p.steps); if (toVisitor(p) < 12) sound?.tap('step', [p.x, 0.05, p.z], 0.5); } };
+  const free = (x: number, z: number) => ground.free(x, z) && !(Object.values(people).some(p => p.object.visible && p.distance(x, z) < 0.42 && p.distance(x, z) < p.distance(visitor.x, visitor.z)));
+  const moveVisitor = (dt: number) => {
+    let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); visitor.yaw += ((keys.has('ArrowLeft') || keys.has('KeyQ') ? 1 : 0) - (keys.has('ArrowRight') || keys.has('KeyR') ? 1 : 0)) * dt * 1.5;
+    if (mode === 'vr') renderer.xr.getSession()?.inputSources.forEach((src, i) => { const a = src.gamepad?.axes; if (!a || a.length < 4) return; if (src.handedness === 'left') { if (Math.abs(a[3]) > 0.2) f -= a[3]; if (Math.abs(a[2]) > 0.2) s += a[2]; } else if (Math.abs(a[2]) > 0.7) { if (!turned[i]) { visitor.yaw -= Math.sign(a[2]) * Math.PI / 6; turned[i] = true; } } else turned[i] = false; });
+    let dx = 0, dz = 0; const v = 1.75 * dt;
+    if (f || s) { visitor.path = []; after = null; const h = mode === 'vr' ? camera.getWorldDirection(tmp).setY(0).normalize().clone() : forward(), n = Math.max(1, Math.hypot(f, s)); dx = (h.x * f - h.z * s) / n * v; dz = (h.z * f + h.x * s) / n * v; }
+    else if (visitor.path.length) { const [x, z] = visitor.path[0], d = dist(visitor, x, z); if (d < 0.12 + v) { visitor.path.shift(); if (!visitor.path.length && after) { const go_ = after; after = null; go_(); } } else { dx = (x - visitor.x) / d * v; dz = (z - visitor.z) / d * v; } }
+    const x0 = visitor.x, z0 = visitor.z; if (free(visitor.x + dx, visitor.z + dz)) { visitor.x += dx; visitor.z += dz; } else if (free(visitor.x + dx, visitor.z)) visitor.x += dx; else if (free(visitor.x, visitor.z + dz)) visitor.z += dz; else if (visitor.path.length) { visitor.path = []; if (after) { const go_ = after; after = null; go_(); } }
+    const moved = Math.hypot(visitor.x - x0, visitor.z - z0); visitor.still = moved > 0.0005 ? 0 : visitor.still + dt; walked += moved; bob += ((moved > 0.0005 && !o.reducedMotion && mode === 'none' ? 1 : 0) - bob) * Math.min(1, dt * 6); if (Math.floor(walked / 0.72) !== Math.floor((walked - moved) / 0.72)) sound?.tap('step', [visitor.x, 0.05, visitor.z], 0.35);
+    if (third) { avatar.object.position.set(visitor.x, 0, visitor.z); const turn = moved > 0.0005 ? Math.atan2(visitor.x - x0, visitor.z - z0) : avatar.object.rotation.y; avatar.object.rotation.y += Math.atan2(Math.sin(turn - avatar.object.rotation.y), Math.cos(turn - avatar.object.rotation.y)) * Math.min(1, dt * 8); avatar.speed = 0; pushed = moved / Math.max(dt, 0.001); }
+  };
+  let pushed = 0, metAt = 0;
+  const meet = () => { // people notice when someone comes close, and only then
+    if (memory.place !== 'camp' || talking || voices.now || now - metAt < 1 || labOn) return;
+    (['weaver', 'smith'] as Name[]).forEach(n => { const p = people[n]; if (toVisitor(p) < 2.1 && visitor.still > 0.5 && !minds[n].busy && !talking && facing(p.x, p.z, 0.5) && (!memory.met.includes(who(n)) || (left[n] ?? 0) > 20)) { metAt = now; address(n); left[n] = 0; } });
+    if (!memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.7 && facing(STORE.x, STORE.z, 0.35)) { const l = seeStore(memory, ledToStore); shop.draw(); record('visitor finds the store'); if (l || !heard(memory, 'explain')) minds.guide.interrupt(explain()); }
+  };
+  const update = (dt: number) => {
+    now += dt; clock.value = now; moveVisitor(dt); (['guide', 'weaver', 'smith'] as Name[]).forEach(n => { left[n] = toVisitor(people[n]) > 6 ? (left[n] ?? 0) + dt : talking === n || (left[n] ?? 0) < 20 ? 0 : left[n]; }); // how long each has been left alone silence += voices.now ? 0 : dt; voices.tick(); meet();
+    if (mode === 'none') { const y = EYE + Math.sin(walked * 8.7) * 0.018 * bob; if (override) { rig.position.set(0, 0, 0); camera.position.copy(override.from); camera.lookAt(override.to); } else if (third) { const f = forward(); rig.position.set(0, 0, 0); camera.position.set(visitor.x - f.x * 2.7 + f.z * -0.45, Math.max(0.4, 1.75 - visitor.pitch * 2.2), visitor.z - f.z * 2.7 + f.x * 0.45); camera.rotation.set(visitor.pitch * 0.8 - 0.05, visitor.yaw, 0, 'YXZ'); } else { rig.position.set(visitor.x, 0, visitor.z); camera.position.set(0, y, 0); camera.rotation.set(visitor.pitch, visitor.yaw, 0, 'YXZ'); } } else if (mode === 'vr') { rig.position.set(visitor.x, 0, visitor.z); rig.rotation.y = visitor.yaw; }
+    camera.updateWorldMatrix(true, false); camera.getWorldPosition(eye); if (third && mode === 'none') avatar.headAt(eye); const look = camera.getWorldDirection(tmp); sound?.listen(eye.x, eye.y, eye.z, look.x, look.z);
+    (Object.keys(people) as Name[]).forEach(n => { const p = people[n]; if (!p.object.visible) return; minds[n].update(dt); p.update(now, dt); footfalls(p); });
+    crowd.forEach(c => { if (!c.person.object.visible) return; const d = toVisitor(c.person), every = d < 14 ? 0 : d < 26 ? 0.034 : 0.07; c.wait += dt; if (c.wait < every) return; c.mind.update(c.wait); c.person.update(now, c.wait); c.wait = 0; if (c.load) { c.person.between(held); place.worldToLocal(held); c.load.position.copy(held); c.load.rotation.y = c.person.object.rotation.y; } footfalls(c.person); });
+    if (third) { avatar.act = things.heldBy('visitor') ? 'carry' : 'rest'; const rot = avatar.object.rotation.y, px = avatar.x, pz = avatar.z; avatar.goal = pushed > 0.05 ? new THREE.Vector2(px + Math.sin(rot) * 3, pz + Math.cos(rot) * 3) : null; avatar.pace = pushed; const b = avatar.blocked; avatar.blocked = () => [0, 0]; avatar.update(now, dt); avatar.blocked = b; avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = rot; }
+    // Objects go where their holder's hands are
+    things.list().forEach(th => {
+      const m = shop.objects[th.id]; if (th.holder === null) { m.position.lerp(tmp.set(...th.at), Math.min(1, dt * 9)); m.rotation.x *= 0.8; m.rotation.z *= 0.8; return; }
+      if (th.holder === 'visitor') {
+        if (third) { avatar.between(held); place.worldToLocal(held); held.y += 0.02; m.position.copy(held); m.rotation.set(0, avatar.object.rotation.y, 0); return; }
+        const q = inspecting ? held.set(0, -0.07, -0.55) : held.set(0.24, -0.27, -0.6); if (mode === 'vr') { hands[0].getWorldPosition(q); q.y += 0.03; } else camera.localToWorld(q); place.worldToLocal(q); m.position.lerp(q, 1 - Math.exp(-16 * dt)); if (inspecting) m.rotation.set(spin[1] + 0.5, visitor.yaw + spin[0], 0, 'YXZ'); else m.rotation.set(0.15, visitor.yaw + 0.3, 0, 'YXZ'); return;
+      }
+      const p = people[th.holder as Name]; p.between(held); place.worldToLocal(held); const low = p.act === 'place'; m.position.set(held.x + Math.sin(p.object.rotation.y) * 0.05, held.y - (low ? 0.05 : 0.02), held.z + Math.cos(p.object.rotation.y) * 0.05); m.rotation.set(0, p.object.rotation.y, 0);
+    });
+    // Her spindle turns only while she is spinning, and is quiet when it stops
+    const w = people.weaver, hand = w.hand('R').getWorldPosition(tmp), upper = w.hand('L').getWorldPosition(held); place.worldToLocal(hand); place.worldToLocal(upper); const spun = w.act === 'spin'; shop.spinning.visible = w.object.visible; const drop = spun ? 0.17 + Math.sin(now * 0.9 + 7) * 0.05 : 0.05;
+    shop.spinning.position.set(hand.x, hand.y - drop, hand.z); if (spun) shop.spinning.rotation.y += dt * 24; shop.thread.visible = spun && w.object.visible; const line3 = shop.thread.geometry.attributes.position as THREE.BufferAttribute; line3.setXYZ(0, upper.x, upper.y, upper.z); line3.setXYZ(1, hand.x, hand.y - drop + 0.13, hand.z); line3.needsUpdate = true; hum?.(spun && w.object.visible && !paused ? 1 : 0);
+    const s = people.smith; s.hand('R').getWorldPosition(tmp); place.worldToLocal(tmp); shop.tool.position.copy(tmp); shop.tool.rotation.set(s.act === 'hammer' ? Math.min(1.1, Math.max(-0.25, (tmp.y - 0.98) * 1.7)) : 0.9, s.object.rotation.y + Math.PI, 0, 'YXZ'); shop.tool.visible = s.object.visible; if (s.strike !== strikes) { strikes = s.strike; if (s.act === 'hammer' && s.object.visible) sound?.tap('hammer', [STONE.x, STONE.top, STONE.z], 0.7); }
+    if (memory.place === 'camp') shop.update(now, dt); else world?.update(now, camera);
+    sun.position.set(visitor.x + 34, 21, visitor.z + 24); sun.target.position.set(visitor.x + forward().x * 5, 0, visitor.z + forward().z * 5); if (mode === 'ar') { sun.position.copy(place.position).add(tmp.set(3.4, 5, 2.4)); sun.target.position.copy(place.position); }
+    if (now > tellAt) { tellAt = now + 0.2; tell(); } if (mode === 'vr') paint();
+  };
+  let last = performance.now(), fps = 0, frames = 0, since = last, slow = 0; const times: number[] = [];
+  const draw = () => renderer.render(scene, camera);
+  const loop = (_: number, frame?: XRFrame) => {
+    const t1 = performance.now(), dt = Math.min(0.05, (t1 - last) / 1000); times.push(t1 - last); if (times.length > 600) times.shift(); last = t1; if (manual) return;
+    if (mode === 'ar' && frame) { const space = renderer.xr.getReferenceSpace(); if (space && source) { const h = frame.getHitTestResults(source)[0], pose = h?.getPose(space); lastHit = h || null; ring.visible = Boolean(pose) && !place.visible; if (pose) ring.matrix.fromArray(pose.transform.matrix); } if (space && anchor) { const pose = frame.getPose(anchor.anchorSpace, space); if (pose && scale !== 1) place.position.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z); } }
+    if (!paused) update(dt); draw(); frames += 1;
+    if (t1 - since > 1000) { fps = Math.round(frames * 1000 / (t1 - since)); frames = 0; since = t1; slow = fps < 28 && !document.hidden ? slow + 1 : 0; if (slow >= 3 && !o.fullQuality && !renderer.xr.isPresenting && renderer.getPixelRatio() > 0.7) { slow = 0; renderer.setPixelRatio(Math.max(0.7, renderer.getPixelRatio() * 0.8)); resize(); } }
+  };
+
+  // ---- The sanctuary, months later
+  function* sanctuaryDay(): Doing {
+    const p = people.guide; yield during(face(p, visitor.x, visitor.z), () => { p.gaze = eye; }); p.smile = 0.6;
+    const tellIt = function* (id: string): Doing { if (heard(memory, id)) return; let over = false; talking = 'guide'; say('guide', id).then(() => { over = true; }); yield () => { p.gaze = eye; if (p.act !== 'point') p.act = 'talk'; return over; }; p.act = 'rest'; talking = null; };
+    yield wait(0.8); yield* tellIt('months'); yield wait(0.6); yield face(p, p.x + 0.6, -12); p.aim = new THREE.Vector3(50 * CUBIT, 1.4, -6 * CUBIT); p.act = 'point'; yield* tellIt('look'); p.act = 'rest'; yield walk(p, 27.2, -2.9); yield face(p, visitor.x, visitor.z); yield wait(2.5); yield* tellIt('meaning'); yield during(wait(7), () => { p.gaze = new THREE.Vector3(-10, 3, 0); }); yield* tellIt('goin');
+    for (;;) { p.gaze = null; yield until(() => toVisitor(p) > 5.5, 6); if (toVisitor(p) > 5.5) { const f = forward(); yield walk(p, visitor.x - f.x * 1.6 - f.z * 1.2, visitor.z - f.z * 1.6 + f.x * 1.2, 1.35, 1.1); } else { yield during(wait(3), () => { p.gaze = toVisitor(p) < 3 ? eye : new THREE.Vector3(-14, 2, 0); }); } }
+  }
+  const pauseFor = (ms: number) => new Promise(resolve => { setTimeout(resolve, manual ? 0 : ms); });
+  const move2 = async (to: Memory['place']) => {
+    if (memory.place === to) return; voices.hush(); talking = null; o.onFade(to === 'sanctuary' ? 'Some months later. The first month of the second year (Exodus 40:17).' : 'Back to the morning in the workshop.'); await pauseFor(900);
+    const camp = to === 'camp'; const th = things.heldBy('visitor'); if (th) things.put(th.id); inspecting = false; memory.place = to; canGo = false;
+    if (!world && !camp) { world = buildWorld(t, heights, detail); world.golden.forEach(m => { m.envMap = stage.golden; m.envMapIntensity = 0.62; }); }
+    shop.group.visible = camp; crowd.forEach(c => { c.person.object.visible = camp; if (c.load) c.load.visible = camp; }); (['weaver', 'smith', 'elder'] as Name[]).forEach(n => { people[n].object.visible = camp; });
+    if (world) { if (camp) scene.remove(world.root); else scene.add(world.root); world.lights.children.filter(l => (l as THREE.PointLight).isPointLight).forEach(l => { (l as THREE.PointLight).visible = !camp; }); if (!camp) world.lights.children.filter(l => (l as THREE.PointLight).isPointLight).forEach(l => scene.add(l)); }
+    ground = camp ? new Ground(-32, -30, 44, 30, 0.25, blockedAt) : new Ground(-24, -13, 36, 13, 0.2, (x, z) => solid(x / CUBIT, z / CUBIT)); events.length && record(`now at the ${to}`);
+    const held_ = things.heldBy('guide'); if (held_) things.put(held_.id); people.guide.act = 'rest';
+    if (camp) { minds.guide.restart(guideDay); people.guide.object.position.set(6.9, 0, 0.6); visitor.x = 9.5; visitor.z = 0.8; } else { minds.guide.restart(sanctuaryDay); people.guide.object.position.set(28.2, 0, -0.9); people.guide.object.rotation.y = 1.3; visitor.x = 31; visitor.z = 0.4; }
+    visitor.yaw = Math.PI / 2; visitor.pitch = 0; visitor.path = []; tell(); await pauseFor(1400); o.onFade(null);
+  };
+
+  const api: StoryEngine = {
+    ask: id => { const l = line(id), n = (l.who === 'herald' ? 'guide' : l.who) as Name, to = talking && (l.who === 'guide' || l.who === who(talking)) && toVisitor(people[n]) > 6 ? talking : n; if (memory.place === 'sanctuary' || toVisitor(people[n]) < 7) { if (memory.place === 'sanctuary') { voices.hush(); talking = 'guide'; people.guide.gaze = eye; people.guide.act = 'talk'; say('guide', id).then(() => { people.guide.act = 'rest'; talking = null; }); } else address(n, [id]); } else { talking = to; say(to, id).then(() => { if (talking === to) talking = null; }); } },
+    question: text => { const n = (nearest() || talking || 'guide') as Name; api.ask(answer(memory, who(n), text)); },
+    offer: () => { const th = things.heldBy('visitor'), n = nearest() || talking; if (!th || !n) return; inspecting = false; record(`visitor offers ${th.id} to ${n}`); const ids = offer(memory, who(n), th.id); if (!memory.met.includes(who(n))) memory.met.push(who(n)); address(n, ids); },
+    putBack: () => { const th = things.heldBy('visitor'); if (!th) return; const f = forward(); if (dist(visitor, th.home[0], th.home[2]) < 4) things.put(th.id); else things.put(th.id, [visitor.x + f.x * 0.8, 0.01, visitor.z + f.z * 0.8]); inspecting = false; record(`visitor puts down ${th.id}`); tell(); },
+    inspect: on => { inspecting = on; tell(); }, use, addressNearest: () => { const n = nearest(); if (n) address(n); },
+    finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { const go_ = () => { settle(); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
+    pause: on => { paused = on; if (on) { keys.clear(); sound?.context.suspend().catch(() => undefined); } else { last = performance.now(); if (wantSound) sound?.context.resume().catch(() => undefined); } },
+    setSound: on => { wantSound = on; if (on && !sound) { sound = createSound([HEARTH.x, 0.4, HEARTH.z]); hum = sound?.whirr([SPIN.x, 1.1, SPIN.z]) || null; } sound?.setOn(on); },
+    third: on => { third = on; avatar.object.visible = on; avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = visitor.yaw + Math.PI; tell(); },
+    enterVR: async () => { await begin('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] }); },
+    enterAR: async (overlay, size) => { const s = await begin('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'depth-sensing'], domOverlay: { root: overlay } } as XRSessionInit); setScale(size === 'life' ? 1 : 0.05); const space = await s.requestReferenceSpace('viewer'); source = (await s.requestHitTestSource?.({ space })) || null; },
+    arSize: kind => setScale(kind === 'life' ? 1 : kind === 'table' ? 0.05 : scale * (kind === 'smaller' ? 0.8 : 1.25)),
+    stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, frames: [...times] }),
+    state: () => ({ now, visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
+    manual: on => { manual = on; last = performance.now(); }, step: dt => { if (!paused) update(dt); draw(); }, sim: dt => { if (!paused) update(dt); }, look: (yaw, pitch) => { visitor.yaw = yaw; visitor.pitch = pitch; }, put: (x, z) => { visitor.x = x; visitor.z = z; visitor.path = []; }, camera: (from, to) => { override = from && to ? { from: new THREE.Vector3(...from), to: new THREE.Vector3(...to) } : null; if (!override) camera.rotation.set(0, 0, 0); }, log: () => [...events],
+    lab: () => { labOn = true; voices.hush(); talking = null; const p = people.guide; things.put('coil1'); p.object.position.set(9.7, 0, 3.0); p.object.rotation.y = 0.9; p.act = 'rest'; memory.met.push('guide');
+      minds.guide.restart(function* walkTest(): Doing { // the movement sequence asked for in the directive
+        yield wait(3.5); yield during(wait(1.6), () => { p.gaze = eye; }); yield face(p, visitor.x, visitor.z); p.smile = 0.8; yield wait(0.8); p.smile = 0.2; p.gaze = null; yield* lift('guide', 'coil1'); yield walk(p, 6.3, 1.2, 1.0); yield walk(p, BENCH.x - 0.6, BENCH.z + 1.05, 1.1); p.gaze = eye; yield wait(1.6); p.gaze = null; yield* lay('guide', BENCH.x - 0.6, BENCH.top, BENCH.z); yield wait(0.8); yield walk(p, LOOM.x + 1.05, LOOM.z + 0.7); yield face(p, LOOM.x, LOOM.z + 0.7); for (;;) { yield act(p, 'cloth', 8); yield wait(2); } }); },
+    dispose: () => { renderer.setAnimationLoop(null); renderer.xr.getSession()?.end().catch(() => undefined); observer.disconnect(); voices.hush(); host.removeEventListener('keydown', keydown); host.removeEventListener('keyup', keyup); host.removeEventListener('blur', blur); sound?.dispose(); stage.dispose(); },
+  };
+  tell(); renderer.setAnimationLoop(loop); return api;
+};

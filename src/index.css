@@ -23,3 +23,5 @@
   .field { @apply w-full rounded-xl border border-linen/25 bg-ink px-3 py-2.5 text-base text-linen placeholder-linen/50; }
   .scripture { @apply border-l-2 border-scroll-400 pl-4 text-lg leading-relaxed; }
 }
+
+@keyframes appear { from { opacity: 0 } to { opacity: 1 } }

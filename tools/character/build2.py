@@ -1,9 +1,9 @@
-import sys; sys.path.insert(0,'work/character')
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pickle, numpy as np, bpy, math
 from skimage.measure import marching_cubes
 from base import *
 from scipy.spatial import cKDTree
-H=pickle.load(open('work/character/h.pkl','rb')); v=H['v']; G=H['G']; F=H['F']
+H=pickle.load(open(OUT+'h.pkl','rb')); v=H['v']; G=H['G']; F=H['F']
 S=.1  # decimetres -> metres; Blender is Z up, so (x,y,z)->(x,-z,y)
 floor=v[:13380,1].min()
 def B(p): p=np.atleast_2d(p); return np.stack([p[:,0],-p[:,2],p[:,1]-floor],1)*S
@@ -14,19 +14,20 @@ def mesh(name,verts,faces):
     o=bpy.data.objects.new(name,m); sc.collection.objects.link(o); return o
 body=mesh('body',B(v),[f for f,g in zip(F,G) if g=='body'])
 # --- tunic as a signed distance field ---
-res=.0125; lo=np.array([-.62,-.55,.02]); hi=np.array([.62,.45,1.56]); ax=[np.arange(lo[i],hi[i],res) for i in range(3)]
+res=.0125; lo=np.array([-.78,-.55,.02]); hi=np.array([.78,.45,1.56]); ax=[np.arange(lo[i],hi[i],res) for i in range(3)]
 X,Y,Z=np.meshgrid(*ax,indexing='ij'); P=np.stack([X,Y,Z],-1).reshape(-1,3).astype(np.float32)
 def cone(a,b,ra,rb,sx=1,sy=1):
-    a=np.array(a);b=np.array(b); d=b-a; t=np.clip(((P-a)@d)/(d@d),0,1); q=P-(a+t[:,None]*d); q=q/np.array([sx,sy,1]); return np.linalg.norm(q,axis=1)-(ra+(rb-ra)*t)
+    a=np.array(a);b=np.array(b); d=b-a; t=np.clip(((P-a)@d)/(d@d),0,1); q=P-(a+t[:,None]*d); q=q/np.array([sx,sy,1]); return np.linalg.norm(q,axis=1)-(ra+(rb-ra)*t)*K
 def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b*(1-h)+a*h-k*h*(1-h)
+K=J['upperarm01.L'][2]/1.42
 hip=J['spine05'][2]; waist=J['spine04'][2]+.02; shz=J['upperarm01.L'][2]; cy=J['spine03'][1]
-d=cone([0,cy+.005,waist],[0,cy+.02,shz-.085],.155,.165,1.12,.86)           # chest
+d=cone([0,cy+.005,waist],[0,cy+.02,shz-.085*K],.155,.165,1.12,.86)           # chest
 d=smin(d,cone([0,cy,waist],[0,cy+.01,.12],.158,.27,1.08,.92),.05)            # skirt
 for s in ('L','R'):
     a,e,w=J[f'upperarm01.{s}'],J[f'lowerarm01.{s}'],J[f'wrist.{s}']; sx=1 if s=='L' else -1
     d=smin(d,cone(np.array([sx*.07,cy+.01,shz+.015]),a+[0,0,-.005],.075,.078),.05)
     d=smin(d,cone(a+[0,0,-.01],e,.082,.085),.035); d=smin(d,cone(e,w+(w-e)*-.02,.085,.105),.03)
-d=smin(d,cone([0,cy+.03,shz],[0,cy+.02,shz+.075],.078,.062),.03)            # collar
+d=smin(d,cone([0,cy+.03,shz],[0,cy+.02,shz+.075*K],.078,.062),.03)            # collar
 vol=d.reshape(X.shape); vol[P.reshape(X.shape+(3,))[...,2]<.075]=1
 vs,fs,_,_=marching_cubes(vol,0,spacing=(res,)*3); vs=vs+lo
 # open the hem, neck and cuffs
@@ -58,28 +59,6 @@ sc.frame_end=70
 for f in range(1,71): sc.frame_set(f)
 act(tunic); bpy.ops.object.modifier_apply(modifier='Cloth')
 print('tunic',len(tunic.data.vertices),[round(x,3) for x in tunic.dimensions])
-# --- head cloth: a square of linen laid over the head and tied with a cord ---
-hd=np.array([p.co for p in body.data.vertices]); eye=(J['eye.L']+J['eye.R'])/2; top=hd[:13380,2].max()
-hairz=eye[2]+.062; hc=J['head'].copy(); hc[2]=hairz
-N=78; W=1.02; gx=np.linspace(-W/2,W/2,N); gy=np.linspace(0,W*.9,N); 
-front=-hd[(np.abs(hd[:,2]-hairz)<.01)&(np.abs(hd[:,0])<.03)][:,1].max() if False else hd[:13380][(np.abs(hd[:13380,2]-hairz)<.008)&(np.abs(hd[:13380,0])<.03)][:,1].min()
-print('eye',eye,'top',top,'front',front)
-q=[];
-for j in range(N):
-    for i in range(N): q.append((gx[i],front-.012+gy[j]*1.0,top+.03))
-fa=[(j*N+i,j*N+i+1,(j+1)*N+i+1,(j+1)*N+i) for j in range(N-1) for i in range(N-1)]
-scarf=mesh('scarf',q,fa); cm2=tunic.modifiers.new('Collision','COLLISION'); tunic.collision.thickness_outer=.008; tunic.collision.cloth_friction=20
-pg=scarf.vertex_groups.new(name='pin')
-for i in range(N):
-    if abs(gx[i])<.055: pg.add([i,N+i],1,'REPLACE')
-for k in range(5): pass
-cl=scarf.modifiers.new('Cloth','CLOTH'); st=cl.settings; st.quality=8; st.mass=.25; st.tension_stiffness=15; st.compression_stiffness=15; st.shear_stiffness=5; st.bending_stiffness=.12; st.vertex_group_mass='pin'
-cl.collision_settings.collision_quality=4; cl.collision_settings.distance_min=.004; cl.collision_settings.use_self_collision=True; cl.collision_settings.self_distance_min=.004; cl.point_cache.frame_start=1; cl.point_cache.frame_end=90
-sc.frame_end=90
-for f in range(1,91): sc.frame_set(f)
-act(scarf); bpy.ops.object.modifier_apply(modifier='Cloth')
-for o in (tunic,scarf):
-    act(o)
-    if o is tunic: bpy.ops.object.modifier_remove(modifier='Collision')
+act(tunic)
 bpy.data.objects.remove(col)
-bpy.ops.wm.save_as_mainfile(filepath='work/character/stage2.blend')
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'stage2.blend')

@@ -1,10 +1,10 @@
-import sys; sys.path.insert(0,'work/character')
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pickle, numpy as np, bpy
 from base import *
-H=pickle.load(open('work/character/h.pkl','rb')); v=H['v']; S=.1; floor=v[:13380,1].min()
+H=pickle.load(open(OUT+'h.pkl','rb')); v=H['v']; S=.1; floor=v[:13380,1].min()
 def B(p): p=np.atleast_2d(p); return np.stack([p[:,0],-p[:,2],p[:,1]-floor],1)*S
-bpy.ops.wm.open_mainfile(filepath='work/character/stage2.blend'); sc=bpy.context.scene
-bpy.data.objects.remove(bpy.data.objects['scarf']); tunic=bpy.data.objects['tunic']
+bpy.ops.wm.open_mainfile(filepath=OUT+'stage2.blend'); sc=bpy.context.scene
+tunic=bpy.data.objects['tunic']
 def act(o): bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
 shz=B(H['J'][H['bones']['upperarm01.L']['head']])[0][2]
 act(tunic); gv=tunic.vertex_groups.new(name='calm')
@@ -58,5 +58,11 @@ cl.collision_settings.distance_min=.004; cl.collision_settings.collision_quality
 for f in range(1,76): sc.frame_set(f)
 act(scarf); bpy.ops.object.modifier_apply(modifier='Cloth'); m=scarf.modifiers.new('s','SMOOTH'); m.iterations=4; bpy.ops.object.modifier_apply(modifier='s')
 bpy.data.objects.remove(col); act(tunic); bpy.ops.object.modifier_remove(modifier='C')
+hd_y=lambda b,z:(b[b[:,2]>z][:,1].min()+b[b[:,2]>z][:,1].max())/2
+if SPEC['wrap']=='short':   # a wrap that stops at the nape
+    import bmesh; bm=bmesh.new(); bm.from_mesh(scarf.data); bmesh.ops.bisect_plane(bm,geom=bm.verts[:]+bm.edges[:]+bm.faces[:],plane_co=(0,-.09,eyeZ+.034),plane_no=(0,.42,1),clear_inner=True); mid=Vector((0,hd_y(b,hz),0))
+    for p in bm.verts:
+        k=max(0,min(1,(eyeZ+.05-p.co.z)/.10)); p.co.x*=1-.10*k; p.co.y=mid.y+(p.co.y-mid.y)*(1-.12*k)
+    bm.to_mesh(scarf.data); bm.free()
 for o in (tunic,scarf): o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons))
-bpy.ops.wm.save_as_mainfile(filepath='work/character/stage3.blend')
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'stage3.blend')

@@ -11,16 +11,20 @@ export interface Stats { calls: number; triangles: number; fps: number }
 export interface Engine {
   goTo(station: Station): void; setRoof(open: boolean): void; approachGuide(): void;
   speak(id: string): Promise<void>; quiet(): void; setSound(on: boolean): void;
-  adjustAR(change: { rotate?: number; scale?: number }): number;
+  /** A preset sets the exact size. Only `scale` is relative to the size now. */
+  adjustAR(change: { rotate?: number; scale?: number; preset?: 'table' | 'full' }): number;
   enterVR(): Promise<void>; enterAR(overlay: HTMLElement): Promise<void>; exportForPhone(): Promise<Blob>;
   /** Pixels of the view covered by panels, so the subject sits in the part you can see. */
   setInset(right: number, bottom: number): void;
+  guideAt(): [number, number] | null; roofVisible(): boolean; arScaleNow(): number;
   stats(): Stats; position(): { x: number; z: number }; dispose(): void;
 }
 interface Options {
   stations: Station[]; reducedMotion: boolean; fullQuality?: boolean; onStation(id: string): void; onGuide(): void; onSay(): void; onStep(by: number): void;
   onSession(mode: 'none' | 'vr' | 'ar'): void; onMove(): void;
 }
+
+export const AR_SIZE = { table: 0.02, full: 1 };
 
 export const createEngine = async (host: HTMLElement, options: Options): Promise<Engine> => {
   const probe = document.createElement('canvas').getContext('webgl2');
@@ -121,13 +125,13 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
     glide = { from: rig.position.clone(), to, yaw: [yaw, toYaw], pitch: [pitch, toPitch], t: 0, done };
   };
 
-  const guide = await loadGuide(textures).catch(e => { console.warn('The guide could not be loaded', e); return null; });
+  let sound: Sound | null = null;
+  const guide = await loadGuide(textures, () => sound, () => [rig.position.x, rig.position.z]).catch(e => { console.warn('The guide could not be loaded', e); return null; });
   const guideHome = new THREE.Vector3(44 * CUBIT, 0, -4.5 * CUBIT);
   if (guide) { guide.object.position.copy(guideHome); guide.object.rotation.y = Math.PI / 2; scene.add(guide.object); }
   // He waits near whichever stop you are at, so there is always someone to ask
   const guideSpots: Record<string, [number, number]> = { gate: [55, -3.4], altar: [27.5, -3.6], basin: [6.6, -3.2], lampstand: [-16.4, 3.2], table: [-16.4, -3.2], incense: [-24.4, 3], ark: [-25, 3.2] };
-  const placeGuide = (id: string) => { const p = guideSpots[id]; if (guide && p) { guide.quiet(); guide.object.position.set(p[0] * CUBIT, 0, p[1] * CUBIT); guide.object.rotation.y = Math.atan2(camera.getWorldPosition(new THREE.Vector3()).x - p[0] * CUBIT, camera.getWorldPosition(new THREE.Vector3()).z - p[1] * CUBIT); } };
-  let sound: Sound | null = null;
+  const placeGuide = (id: string) => { const p = guideSpots[id]; if (guide && p) { guide.quiet(); guide.goTo(p[0] * CUBIT, p[1] * CUBIT); } }; // he walks there; he never jumps
 
   // Pointer: drag to look, tap to walk or to choose
   const pointer = new THREE.Vector2(), ray = new THREE.Raycaster();
@@ -221,7 +225,7 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
     markers.forEach(m => { m.visible = !ar; }); labels.forEach(l => { l.visible = !ar; });
     if (!ar) { anchor?.delete(); anchor = null; arTurn = 0; }
     world.root.rotation.y = 0; world.root.scale.setScalar(ar ? CUBIT * arScale : CUBIT); world.root.position.set(0, 0, 0); world.root.visible = !ar;
-    if (ar) world.roof.visible = false;
+    if (ar) world.roof.visible = false; else { const s = options.stations.find(i => i.id === nearest); world.roof.visible = roofForced === null ? !s?.openRoof : !roofForced; arScale = AR_SIZE.table; }
     reticle.visible = false; panel.visible = next === 'vr';
     options.onSession(next);
   };
@@ -238,7 +242,7 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
     });
     if (kind === 'immersive-ar') { rig.position.set(0, 0, 0); rig.rotation.y = 0; } else rig.rotation.y = yaw;
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
-    await renderer.xr.setSession(session);
+    try { await renderer.xr.setSession(session); } catch (e) { await session.end().catch(() => undefined); throw e; }
     setMode(kind === 'immersive-ar' ? 'ar' : 'vr');
     return session;
   };
@@ -315,10 +319,10 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
 
   const api: Engine = {
     goTo: s => { nearest = s.id; travel(s.stand[0], s.stand[1], s.look, () => visit(s)); if (s.openRoof && roofForced !== false) world.roof.visible = false; },
-    speak: async id => { if (!sound) sound = createSound([world.altarPosition.x, world.altarPosition.y, world.altarPosition.z]); await guide?.speak(id, sound); },
+    speak: async id => { if (!sound) sound = createSound([world.altarPosition.x, world.altarPosition.y, world.altarPosition.z]); await guide?.speak(id); },
     quiet: () => guide?.quiet(),
     setSound: on => { if (!sound) sound = createSound([world.altarPosition.x, world.altarPosition.y, world.altarPosition.z]); sound?.setOn(on); if (!on) guide?.quiet(); },
-    adjustAR: ({ rotate = 0, scale = 1 }) => { arTurn += rotate; arScale = THREE.MathUtils.clamp(arScale * scale, 0.005, 1); world.root.rotation.y = arTurn; world.root.scale.setScalar(CUBIT * arScale); return arScale; },
+    adjustAR: ({ rotate = 0, scale = 1, preset }) => { arTurn += rotate; arScale = preset ? AR_SIZE[preset] : THREE.MathUtils.clamp(arScale * scale, 0.005, 1); world.root.rotation.y = arTurn; world.root.scale.setScalar(CUBIT * arScale); return arScale; },
     setRoof: open => { roofForced = open; world.roof.visible = !open; },
     approachGuide: () => {
       if (!guide) return; const g = guide.object.position, d = new THREE.Vector3().copy(rig.position).sub(g).setY(0), n = d.length(); if (n < 1.9 && n > 1.1) { travel(rig.position.x / CUBIT, rig.position.z / CUBIT, [g.x / CUBIT, 3.55, g.z / CUBIT]); return; }
@@ -342,6 +346,7 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
       return new Blob([data], { type: 'model/vnd.usdz+zip' });
     },
     setInset: (right, bottom) => { insetRight = right; insetBottom = bottom; resize(); },
+    guideAt: () => guide?.at() || null, roofVisible: () => world.roof.visible, arScaleNow: () => arScale,
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps }),
     position: () => ({ x: rig.position.x / CUBIT, z: rig.position.z / CUBIT }),
     dispose: () => {

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Auth } from 'firebase/auth';
+import { finish } from '../learning/private';
 import { api, messageFor, setTokenSource } from './api';
 import { AUTH_EMULATOR, FIREBASE, signInConfigured } from './config';
 
@@ -45,7 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         stop = auth.onAuthStateChanged(async user => {
           setError('');
           // On a shared computer, nothing one person loaded may be there for the next
-          if (last !== undefined && last !== (user?.uid || null)) { setMe(null); cache.clear(); }
+          if (last !== undefined && last !== (user?.uid || null)) { setMe(null); cache.clear(); finish(); }
           last = user?.uid || null;
           if (!user) { setMe(null); setLoading(false); return; }
           setLoading(true);

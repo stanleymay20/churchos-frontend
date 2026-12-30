@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { Activity } from '../components/Activity';
 import { Quiz } from '../components/Quiz';
 import { Scripture } from '../components/Scripture';
 import { tabernacle as lesson } from '../learning/tabernacle';
+import { activities } from '../learning/activities';
 import { studies } from '../learning/studies';
 import { Level } from '../learning/types';
 import { LevelPicker } from './StudyPage';
@@ -29,7 +31,8 @@ const LessonPage: React.FC = () => {
         <LevelPicker level={level} onPick={setLevel} />
         <Paragraphs items={lesson.explanation[level]} />
       </Section>
-      <Section title="Four studies"><ul className="divide-y divide-linen/10">{studies.map(x => <li key={x.id}><Link to={`/learn/tabernacle/${x.id}`} className="block min-h-[44px] py-3 hover:text-scroll-300"><span className="font-semibold">{x.title}</span><span className="block text-sm text-linen/80">{x.aim}</span></Link></li>)}</ul></Section>
+      <Section title="Work with it"><Activity work={activities.tabernacle[level]} /></Section>
+      <Section title="Five studies"><ul className="divide-y divide-linen/10">{studies.map(x => <li key={x.id}><Link to={`/learn/tabernacle/${x.id}`} className="block min-h-[44px] py-3 hover:text-scroll-300"><span className="font-semibold">{x.title}</span><span className="block text-sm text-linen/80">{x.aim}</span></Link></li>)}</ul></Section>
       <Section title="The world behind the text"><Paragraphs items={lesson.context} /></Section>
       <Section title="Where was this?"><Paragraphs items={lesson.geography} /></Section>
       <Section title="Where Christians and scholars differ">{lesson.interpretations.map(i => <div key={i.topic} className="mb-5"><h3 className="mb-2 font-body font-semibold">{i.topic}</h3><List items={i.views} /></div>)}</Section>

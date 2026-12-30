@@ -1,19 +1,18 @@
 /** Adaptive review: questions a person misses come back sooner. Kept only on this device.
  *  It records what someone remembers of a passage. It is never a measure of faith. */
+import { get, put } from './private';
 import { INTERVAL_DAYS } from './memory';
 import { Question } from './types';
 
 export interface Seen { step: number; due: number; missed: number }
 export type Progress = Record<string, Seen>;
-const KEY = 'churchos.review.v1', DAY = 86400000;
+const DAY = 86400000;
 export const loadProgress = (): Progress => {
-  try {
-    const p = JSON.parse(localStorage.getItem(KEY) || '{}'); const clean: Progress = {};
-    if (p && typeof p === 'object') Object.entries(p as Record<string, Seen>).forEach(([k, v]) => { if (v && INTERVAL_DAYS[v.step] !== undefined && Number.isFinite(v.due) && Number.isFinite(v.missed)) clean[k] = { step: v.step, due: v.due, missed: v.missed }; });
-    return clean;
-  } catch { return {}; }
+  const p = get<Record<string, Seen>>('review', {}), clean: Progress = {};
+  if (p && typeof p === 'object') Object.entries(p).forEach(([k, v]) => { if (v && INTERVAL_DAYS[v.step] !== undefined && Number.isFinite(v.due) && Number.isFinite(v.missed)) clean[k] = { step: v.step, due: v.due, missed: v.missed }; });
+  return clean;
 };
-export const saveProgress = (p: Progress) => { try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch { return false; } };
+export const saveProgress = (p: Progress) => put('review', p);
 export const answered = (p: Progress, id: string, correct: boolean, now: number): Progress => {
   const old = p[id] || { step: 0, due: 0, missed: 0 };
   return { ...p, [id]: correct ? { step: Math.min(old.step + 1, INTERVAL_DAYS.length - 1), due: now + INTERVAL_DAYS[Math.min(old.step + 1, INTERVAL_DAYS.length - 1)] * DAY, missed: old.missed } : { step: 0, due: now, missed: old.missed + 1 } };

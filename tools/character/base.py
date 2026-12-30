@@ -1,5 +1,7 @@
 """Loads the CC0 MakeHuman base mesh and applies shape targets with numpy."""
-import glob, numpy as np
+import glob, json, os, numpy as np
+PERSON=os.environ['PERSON']; SPEC=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'people.json')))[PERSON]
+OUT=f'work/{PERSON}/'; os.makedirs(OUT,exist_ok=True)
 D='work/makehuman/makehuman/data/'
 def load_obj(path):
     v,vt,faces,fuv,groups=[],[],[],[],[]; g='body'

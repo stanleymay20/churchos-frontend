@@ -25,13 +25,8 @@ const FLAME = {
     }`,
 };
 
-export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'light'): World => {
-  const root = new THREE.Group(), model = new THREE.Group(), setting = new THREE.Group(), roof = new THREE.Group(), lights = new THREE.Group();
-  root.scale.setScalar(CUBIT);
-  const clock = { value: 0 };
-  const furnishings: World['furnishings'] = [];
-  const furnish = (id: string) => { const g = new THREE.Group(); model.add(g); furnishings.push({ id, object: g }); return g; };
-
+/** Materials and shapes shared by every scene. */
+export const makeKit = (t: Textures, clock: { value: number }) => {
   const metal = (color: string, roughness: number, bump = 0.35) => new THREE.MeshStandardMaterial({
     color, metalness: 1, roughness, normalMap: t.hammeredNormal, normalScale: new THREE.Vector2(bump, bump), roughnessMap: t.metalRough,
   });
@@ -80,6 +75,94 @@ export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'l
   const merged = (parent: THREE.Object3D, parts: THREE.BufferGeometry[], m: THREE.Material) => add(parent, mergeGeometries(parts.map(g => (g.index ? g.toNonIndexed() : g))), m);
   const lathe = (points: [number, number][], n = 40) => new THREE.LatheGeometry(points.map(([a, b]) => new THREE.Vector2(a, b)), n);
 
+  const flames: THREE.ShaderMaterial[] = [];
+  const flame = (parent: THREE.Object3D, size: number, x: number, y: number, z: number, aspect = 0.62) => {
+    const m = new THREE.ShaderMaterial({ vertexShader: FLAME.vertex, fragmentShader: FLAME.fragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: clock, seed: { value: Math.random() }, size: { value: size }, aspect: { value: aspect }, noiseMap: { value: noise } } });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); mesh.position.set(x, y, z); mesh.userData.flame = true; mesh.raycast = () => undefined; parent.add(mesh); flames.push(m); return mesh;
+  };
+  const noise = t.smoke.clone(); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.needsUpdate = true;
+  return { metal, gold, wall, bronze, silver, wood, char, bread, fabric, add, block, box, curtain, at, merged, lathe, flame };
+};
+
+/** A black goat-hair tent: a sagging roof over three rows of poles. */
+export const tentShape = (w: number, d: number, peak: number) => {
+  const g = new THREE.PlaneGeometry(w, d, 12, 10).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / w, z = p.getZ(i) / d, near = Math.abs(((x + 0.5) * 3) % 1 - 0.5) * 2, ridge = Math.max(0, 1 - Math.abs(z) * 2);
+    p.setY(i, 1.05 + (peak - 1.05) * ridge ** 1.5 * (0.72 + 0.28 * near ** 1.6) - (1 - near) * 0.10); if (Math.abs(z) > 0.499 && z < 0) p.setY(i, 0.12); if (Math.abs(x) > 0.499) p.setY(i, p.getY(i) * 0.35);
+  }
+  const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d); g.computeVertexNormals(); return g;
+};
+
+/** Land, mountain, camp and cloud, in metres. All of it is artistic.
+ *  `clear` keeps the middle free of tents for whatever stands there. */
+export const buildSetting = (t: Textures, heights: Int16Array, detail: 'full' | 'light', kit: ReturnType<typeof makeKit>, cloudOver = true) => {
+  const { at, merged, wood } = kit, setting = new THREE.Group(), r = rng(7);
+  // ---- Setting, in metres. All of it is artistic.
+  const { cells, size } = TERRAIN, land = new THREE.PlaneGeometry(size, size, cells - 1, cells - 1).rotateX(-Math.PI / 2), lp = land.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < lp.count; i++) lp.setY(i, heights[i] / 64 - 0.02);
+  land.computeVertexNormals();
+  const ground = new THREE.MeshStandardMaterial({ map: t.terrainColor, roughness: 1 });
+  ground.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { bigNormal: { value: t.terrainNormal }, sandMap: { value: t.sandColor }, sandNormal: { value: t.sandNormal }, rockMap: { value: t.rockColor }, rockNormal: { value: t.rockNormal } });
+    shader.vertexShader = `varying vec3 vGround;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;');
+    shader.fragmentShader = `varying vec3 vGround; uniform sampler2D bigNormal, sandMap, sandNormal, rockMap, rockNormal;\n${shader.fragmentShader}`
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 gn = texture2D(bigNormal, vMapUv).xyz * 2. - 1.; gn = normalize(vec3(gn.x, gn.z * .9, -gn.y));
+        float steep = smoothstep(.10, .34, 1. - gn.y); float far = smoothstep(30., 160., vViewPosition.z);
+        vec2 q = vGround.xz; vec3 sandC = texture2D(sandMap, q / 2.6).rgb; vec3 sandF = texture2D(sandMap, q / 23.).rgb;
+        vec3 wall = mix(texture2D(rockMap, vGround.xy / 14.).rgb, texture2D(rockMap, vGround.zy / 14.).rgb, step(abs(gn.z), abs(gn.x)));
+        vec3 grain = mix(mix(sandC, sandF, far * .8) / vec3(.50, .34, .20), wall / vec3(.24, .12, .075), steep);
+        diffuseColor.rgb *= mix(vec3(1.), grain, mix(.85, .5, far));`)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 dn = mix(texture2D(sandNormal, q / 2.6).xyz, texture2D(rockNormal, q / 11.).xyz, steep) * 2. - 1.;
+        vec3 wn = normalize(gn + vec3(dn.x, 0., -dn.y) * mix(.75, .55, far)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`);
+  };
+  const terrain = new THREE.Mesh(land, ground); terrain.receiveShadow = true; setting.add(terrain);
+  const heightAt = (x: number, z: number) => { const i = Math.round((x / size + 0.5) * (cells - 1)), j = Math.round((z / size + 0.5) * (cells - 1)); return heights[Math.min(cells - 1, Math.max(0, j)) * cells + Math.min(cells - 1, Math.max(0, i))] / 64; };
+
+  const tents: THREE.BufferGeometry[] = [], poles: THREE.BufferGeometry[] = [], wanted = detail === 'full' ? 170 : 90;
+  for (let tries = 0; tents.length < wanted && tries < 4000; tries++) {
+    const a = r() * Math.PI * 2, d = 46 + r() ** 1.4 * 210, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d; if ((x > 0 && Math.abs(z) < 11) || heightAt(x, z) > 5) continue;
+    const w = 7 + r() * 5, y = heightAt(x, z), yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.7, g = tentShape(w, 4.5 + r() * 1.5, 2.2 + r() * 0.5); g.rotateY(yaw); tents.push(at(g, x, y, z));
+    if (d < 110) [-0.32, 0, 0.32].forEach(k => { const c = new THREE.CylinderGeometry(0.04, 0.05, 1.5, 5); c.translate(k * w, 0.6, 2.2); c.rotateY(yaw); poles.push(at(c, x, y, z)); });
+  }
+  const tentCloth = new THREE.MeshStandardMaterial({ map: tiled(t.goatColor, 0.7, 0.7), normalMap: tiled(t.goatNormal, 0.7, 0.7), roughness: 1, side: THREE.DoubleSide });
+  const camp = merged(setting, tents, tentCloth); camp.castShadow = false; merged(setting, poles, wood).castShadow = false;
+  // The rest of the camp, far off: one simple shape drawn many times
+  const farTents = new THREE.InstancedMesh(new THREE.PlaneGeometry(8, 5, 4, 2).rotateX(-Math.PI / 2), tentCloth, detail === 'full' ? 2600 : 1100), place = new THREE.Object3D(), tint = new THREE.Color();
+  { const p = farTents.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const z = Math.abs(p.getZ(i)) / 2.5, x = Math.abs(p.getX(i)) / 4; p.setY(i, x > 0.99 ? 0.4 * (1 - z) : 0.35 + 2.1 * (1 - z)); } farTents.geometry.computeVertexNormals(); }
+  let placed = 0;
+  for (let tries = 0; placed < farTents.count && tries < 30000; tries++) {
+    // Tribe by tribe: clusters with open ground between them (Numbers 2)
+    const tribe = Math.floor(r() * 12), a = (tribe + 0.5) / 12 * Math.PI * 2 + (r() + r() - 1) * 0.21, d = 210 + r() * 330, x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z); if (y > 9) continue;
+    place.position.set(x, y, z); place.rotation.y = Math.atan2(-x, -z) + (r() - 0.5) * 1.2; place.scale.set(0.8 + r() * 0.6, 0.85 + r() * 0.3, 0.8 + r() * 0.5); place.updateMatrix(); farTents.setMatrixAt(placed, place.matrix); farTents.setColorAt(placed, tint.setHSL(0.07, 0.18, 0.42 + r() * 0.35)); placed += 1;
+  }
+  farTents.count = placed; farTents.frustumCulled = false; setting.add(farTents);
+  // Boulders
+  const stone = new THREE.MeshStandardMaterial({ map: t.rockColor, normalMap: t.rockNormal, roughness: 1 }), dummy = new THREE.Object3D();
+  [1, 2, 3].forEach(k => {
+    const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.22 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.y * 2.7 + k) + 0.12 * Math.sin(v.z * 6.3 + k * 5) + 0.05 * Math.sin(v.x * 13 + v.y * 11); v.multiplyScalar(n); v.y *= 0.68; p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); const n = detail === 'full' ? 170 : 90, rocks = new THREE.InstancedMesh(g, stone, n);
+    for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 34 + r() ** 1.2 * 330, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d, s = 0.10 + r() ** 5 * (d > 150 ? 5 : 1.1), clear = x > 0 && Math.abs(z) < 7; dummy.position.set(x, heightAt(x, z) + s * 0.1, clear ? z + 14 : z); dummy.rotation.set(r() * 0.5, r() * 6.28, r() * 0.5); dummy.scale.setScalar(s); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); }
+    rocks.receiveShadow = true; setting.add(rocks);
+  });
+  // The cloud over the tent (Ex 40:34), kept simple
+  const cloud = Array.from({ length: detail === 'full' ? 26 : 16 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#fff6e8', transparent: true, opacity: 0.34, depthWrite: false, rotation: r() * 6 })); s.position.set(-11 + (r() - 0.5) * 17, 7.6 + r() * 3.4, (r() - 0.5) * 11); s.scale.set(9 + r() * 5, 4.4 + r() * 2.4, 1); s.userData.x = s.position.x; if (cloudOver) setting.add(s); return s; });
+
+  const update = (time: number) => { if (cloudOver) cloud.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(time * 0.05 + i) * 0.8; }); };
+  return { setting, heightAt, update };
+};
+
+export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'light'): World => {
+  const root = new THREE.Group(), model = new THREE.Group(), roof = new THREE.Group(), lights = new THREE.Group();
+  root.scale.setScalar(CUBIT);
+  const clock = { value: 0 };
+  const furnishings: World['furnishings'] = [];
+  const furnish = (id: string) => { const g = new THREE.Group(); model.add(g); furnishings.push({ id, object: g }); return g; };
+  const kit = makeKit(t, clock), { gold, wall, bronze, silver, wood, char, bread, fabric, add, box, curtain, at, merged, lathe, flame, block } = kit;
+
   // ---- Court (Ex 27:9-18)
   const L = COURT.length / 2, W = COURT.width / 2, H = COURT.height;
   const longLinen = fabric(t.linenColor, t.linenNormal, 70, 3.6, 0.10), shortLinen = fabric(t.linenColor, t.linenNormal, 35, 3.6, 0.10), endLinen = fabric(t.linenColor, t.linenNormal, 10.5, 3.6, 0.10);
@@ -123,12 +206,6 @@ export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'l
   for (let i = 0; i < 12; i++) { const g = new THREE.CylinderGeometry(0.13 + r() * 0.06, 0.16 + r() * 0.06, 2.1 + r(), 8); g.rotateZ(Math.PI / 2 + (r() - 0.5) * 0.2); g.rotateY((i % 2 ? 1.4 : 0) + (r() - 0.5) * 0.6); logs.push(at(g, ALTAR.x + (r() - 0.5) * 1.4, h - 0.1 + Math.floor(i / 4) * 0.26, (r() - 0.5) * 1.5)); }
   merged(altar, logs, char);
 
-  const flames: THREE.ShaderMaterial[] = [];
-  const flame = (parent: THREE.Object3D, size: number, x: number, y: number, z: number, aspect = 0.62) => {
-    const m = new THREE.ShaderMaterial({ vertexShader: FLAME.vertex, fragmentShader: FLAME.fragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: clock, seed: { value: r() }, size: { value: size }, aspect: { value: aspect }, noiseMap: { value: noise } } });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); mesh.position.set(x, y, z); mesh.userData.flame = true; mesh.raycast = () => undefined; parent.add(mesh); flames.push(m); return mesh;
-  };
-  const noise = t.smoke.clone(); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.needsUpdate = true;
   [[-0.6, 1.9, -0.5], [0.55, 2.3, 0.1], [0, 2.7, 0.35], [-0.15, 2, -0.1], [0.75, 1.7, -0.7]].forEach(([x, s, z]) => flame(altar, s, ALTAR.x + x, h - 0.15, z));
   const smoke = Array.from({ length: detail === 'full' ? 16 : 9 }, (_, i) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#8d857d', transparent: true, depthWrite: false, opacity: 0 }));
@@ -207,57 +284,7 @@ export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'l
   }
   root.add(model);
 
-  // ---- Setting, in metres. All of it is artistic.
-  const { cells, size } = TERRAIN, land = new THREE.PlaneGeometry(size, size, cells - 1, cells - 1).rotateX(-Math.PI / 2), lp = land.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < lp.count; i++) lp.setY(i, heights[i] / 64 - 0.02);
-  land.computeVertexNormals();
-  const ground = new THREE.MeshStandardMaterial({ map: t.terrainColor, roughness: 1 });
-  ground.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { bigNormal: { value: t.terrainNormal }, sandMap: { value: t.sandColor }, sandNormal: { value: t.sandNormal }, rockMap: { value: t.rockColor }, rockNormal: { value: t.rockNormal } });
-    shader.vertexShader = `varying vec3 vGround;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;');
-    shader.fragmentShader = `varying vec3 vGround; uniform sampler2D bigNormal, sandMap, sandNormal, rockMap, rockNormal;\n${shader.fragmentShader}`
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 gn = texture2D(bigNormal, vMapUv).xyz * 2. - 1.; gn = normalize(vec3(gn.x, gn.z * .9, -gn.y));
-        float steep = smoothstep(.10, .34, 1. - gn.y); float far = smoothstep(30., 160., vViewPosition.z);
-        vec2 q = vGround.xz; vec3 sandC = texture2D(sandMap, q / 2.6).rgb; vec3 sandF = texture2D(sandMap, q / 23.).rgb;
-        vec3 wall = mix(texture2D(rockMap, vGround.xy / 14.).rgb, texture2D(rockMap, vGround.zy / 14.).rgb, step(abs(gn.z), abs(gn.x)));
-        vec3 grain = mix(mix(sandC, sandF, far * .8) / vec3(.50, .34, .20), wall / vec3(.24, .12, .075), steep);
-        diffuseColor.rgb *= mix(vec3(1.), grain, mix(.85, .5, far));`)
-      .replace('#include <normal_fragment_maps>', `
-        vec3 dn = mix(texture2D(sandNormal, q / 2.6).xyz, texture2D(rockNormal, q / 11.).xyz, steep) * 2. - 1.;
-        vec3 wn = normalize(gn + vec3(dn.x, 0., -dn.y) * mix(.75, .55, far)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`);
-  };
-  const terrain = new THREE.Mesh(land, ground); terrain.receiveShadow = true; setting.add(terrain);
-  const heightAt = (x: number, z: number) => { const i = Math.round((x / size + 0.5) * (cells - 1)), j = Math.round((z / size + 0.5) * (cells - 1)); return heights[Math.min(cells - 1, Math.max(0, j)) * cells + Math.min(cells - 1, Math.max(0, i))] / 64; };
-
-  // Black goat-hair tents: a sagging roof over three rows of poles
-  const tentShape = (w: number, d: number, peak: number) => {
-    const g = new THREE.PlaneGeometry(w, d, 12, 10).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) / w, z = p.getZ(i) / d, near = Math.abs(((x + 0.5) * 3) % 1 - 0.5) * 2, ridge = Math.max(0, 1 - Math.abs(z) * 2);
-      p.setY(i, 1.05 + (peak - 1.05) * ridge ** 1.5 * (0.72 + 0.28 * near ** 1.6) - (1 - near) * 0.10); if (Math.abs(z) > 0.499 && z < 0) p.setY(i, 0.12); if (Math.abs(x) > 0.499) p.setY(i, p.getY(i) * 0.35);
-    }
-    const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d); g.computeVertexNormals(); return g;
-  };
-  const tents: THREE.BufferGeometry[] = [], poles: THREE.BufferGeometry[] = [], wanted = detail === 'full' ? 170 : 90;
-  for (let tries = 0; tents.length < wanted && tries < 4000; tries++) {
-    const a = r() * Math.PI * 2, d = 46 + r() ** 1.4 * 210, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d; if ((x > 0 && Math.abs(z) < 11) || heightAt(x, z) > 5) continue;
-    const w = 7 + r() * 5, y = heightAt(x, z), yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.7, g = tentShape(w, 4.5 + r() * 1.5, 2.2 + r() * 0.5); g.rotateY(yaw); tents.push(at(g, x, y, z));
-    if (d < 110) [-0.32, 0, 0.32].forEach(k => { const c = new THREE.CylinderGeometry(0.04, 0.05, 1.5, 5); c.translate(k * w, 0.6, 2.2); c.rotateY(yaw); poles.push(at(c, x, y, z)); });
-  }
-  const tentCloth = new THREE.MeshStandardMaterial({ map: tiled(t.goatColor, 0.7, 0.7), normalMap: tiled(t.goatNormal, 0.7, 0.7), roughness: 1, side: THREE.DoubleSide });
-  const camp = merged(setting, tents, tentCloth); camp.castShadow = false; merged(setting, poles, wood).castShadow = false;
-  // Boulders
-  const stone = new THREE.MeshStandardMaterial({ map: t.rockColor, normalMap: t.rockNormal, roughness: 1 }), dummy = new THREE.Object3D();
-  [1, 2, 3].forEach(k => {
-    const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.22 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.y * 2.7 + k) + 0.12 * Math.sin(v.z * 6.3 + k * 5) + 0.05 * Math.sin(v.x * 13 + v.y * 11); v.multiplyScalar(n); v.y *= 0.68; p.setXYZ(i, v.x, v.y, v.z); }
-    g.computeVertexNormals(); const n = detail === 'full' ? 170 : 90, rocks = new THREE.InstancedMesh(g, stone, n);
-    for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 34 + r() ** 1.2 * 330, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d, s = 0.10 + r() ** 5 * (d > 150 ? 5 : 1.1), clear = x > 0 && Math.abs(z) < 7; dummy.position.set(x, heightAt(x, z) + s * 0.1, clear ? z + 14 : z); dummy.rotation.set(r() * 0.5, r() * 6.28, r() * 0.5); dummy.scale.setScalar(s); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); }
-    rocks.receiveShadow = true; setting.add(rocks);
-  });
-  // The cloud over the tent (Ex 40:34), kept simple
-  const cloud = Array.from({ length: detail === 'full' ? 26 : 16 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#fff6e8', transparent: true, opacity: 0.34, depthWrite: false, rotation: r() * 6 })); s.position.set(-11 + (r() - 0.5) * 17, 7.6 + r() * 3.4, (r() - 0.5) * 11); s.scale.set(9 + r() * 5, 4.4 + r() * 2.4, 1); s.userData.x = s.position.x; setting.add(s); return s; });
+  const land = buildSetting(t, heights, detail, kit), setting = land.setting;
 
   // ---- Light
   const sun = new THREE.DirectionalLight('#ffdcae', 4.2); sun.position.set(30, 27, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(detail === 'full' ? 2048 : 1024);
@@ -271,7 +298,7 @@ export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'l
     const flicker = 0.88 + Math.sin(time * 9) * 0.06 + Math.sin(time * 23.7) * 0.06; lampLight.intensity = 9 * flicker; fireLight.intensity = 14 * (0.8 + Math.sin(time * 11) * 0.1 + Math.sin(time * 17.3) * 0.1);
     smoke.forEach((s, i) => { const k = (time * 0.07 + i / smoke.length) % 1; s.position.set(ALTAR.x + k * k * 9 + Math.sin(time * 0.4 + i) * k * 1.4, h + 1.6 + k * 15, Math.cos(time * 0.3 + i * 2) * k * 1.6); s.scale.setScalar(1.6 + k * 8.5); s.material.rotation = s.userData.spin + time * 0.05; s.material.opacity = Math.min(1, k * 6) * (1 - k) ** 1.4 * 0.34; });
     wisps.forEach((s, i) => { const k = (time * 0.11 + i / wisps.length) % 1; s.position.set(INCENSE.x + Math.sin(time * 0.6 + i) * k * 0.25, INCENSE.height + 0.2 + k * 3.4, Math.cos(time * 0.5 + i) * k * 0.25); s.scale.setScalar(0.18 + k * 1.1); s.material.opacity = Math.min(1, k * 5) * (1 - k) * 0.30; });
-    cloud.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(time * 0.05 + i) * 0.8; });
+    land.update(time);
     (water.material as THREE.MeshPhysicalMaterial).normalMap?.offset.set(time * 0.008, time * 0.005);
   };
   return { golden: [gold, wall], root, model, setting, roof, lights, furnishings, altarPosition: new THREE.Vector3(ALTAR.x * CUBIT, 1.6, 0), update };

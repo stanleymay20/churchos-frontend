@@ -2,6 +2,33 @@ import { Study } from './types';
 
 export const studies: Study[] = [
   {
+    id: 'enough', title: 'The Morning They Said Enough', aim: 'Follow Israel’s giving for the sanctuary, from the first invitation to the order to stop.',
+    passages: ['Exodus 35:20-29', 'Exodus 36:2-7', 'Exodus 25:8-9'],
+    says: [
+      { point: 'Moses invited gifts from anyone with a willing heart.', reference: 'Exodus 35:5' },
+      { point: 'Men and women came, and skilled women spun the thread with their own hands.', reference: 'Exodus 35:22, 25' },
+      { point: 'The gifts kept coming every morning.', reference: 'Exodus 36:3' },
+      { point: 'The craftsmen told Moses there was much more than enough.', reference: 'Exodus 36:5' },
+      { point: 'It was announced through the camp that no one should make anything more, and the people were restrained.', reference: 'Exodus 36:6' },
+    ],
+    interpretation: [
+      'Some preachers use this passage as a pattern for church giving. Others point out that it concerns one building, for one people, with a clear end. The text itself records the event and does not turn it into a rule.',
+      'Christians connect God’s wish to dwell among Israel with John 1:14. That is a later reading, and it does not replace what Exodus meant to Israel.',
+    ],
+    explanation: {
+      beginner: 'People gave because they wanted to. They gave so much that the workers had to say stop. The gifts were for a place where God would dwell among them.',
+      intermediate: 'Watch the word willing in chapter 35. Then see who speaks up in chapter 36: the craftsmen. They could have kept the extra. They told the truth, and Moses acted on it the same day the story tells it.',
+      advanced: 'The scene stands after the golden calf, when gold was also collected (Exodus 32). Readers have long compared the two. Here the gifts are free, the leaders are accountable, and there is a limit. The comparison is an inference from how Exodus is arranged, not something the text states.',
+      pastoral: 'This passage is easily bent into an appeal. Teach the whole of it, including the order to stop. Someone in the room may have been hurt by pressure to give.',
+    },
+    meditate: { reference: 'Exodus 35:29', prompt: 'What are you glad to give, that nobody has asked you for?' },
+    practise: 'Thank someone whose work usually goes unseen. Tell them what you noticed.',
+    questions: [
+      { id: 'en-why', prompt: 'Why did the craftsmen go to Moses?', options: ['They had run out of thread', 'The people were bringing much more than enough', 'They wanted to be paid'], answer: 1, why: 'They said the people brought much more than enough for the work.', reference: 'Exodus 36:5' },
+      { id: 'en-spun', prompt: 'Who spun the blue, purple and scarlet?', options: ['The skilled women', 'The sons of Aaron', 'Traders from Egypt'], answer: 0, why: 'The women who were wise-hearted spun with their hands.', reference: 'Exodus 35:25' },
+    ],
+  },
+  {
     id: 'priesthood', title: 'The priests', aim: 'Understand who served in the tabernacle, and what their clothing said about their work.',
     passages: ['Exodus 28:1-4', 'Exodus 28:29-30', 'Exodus 28:36-38', 'Exodus 29:4-7'],
     says: [
@@ -17,7 +44,7 @@ export const studies: Study[] = [
     ],
     explanation: {
       beginner: 'Priests helped the people come near to God. The high priest wore the names of Israel’s tribes over his heart, so he never went in alone. He carried everyone with him.',
-      intermediate: 'Exodus holds two ideas together: a whole nation called to be priests (19:6), and one family set apart to serve within it (28:1). The garments were made “for glory and for beauty”, and they also carried weight: names, judgement and holiness.',
+      intermediate: 'Exodus holds two ideas together: a whole nation called to be priests (19:6), and one family set apart to serve within it (28:1). The garments were made “for glory and for beauty” (28:2), and they also carried weight: names, judgement and holiness.',
       advanced: 'Hebrews 5:1-4 draws a job description from Aaron: taken from among people, able to deal gently, called by God. It then applies the calling to Christ from Psalm 110:4, using Melchizedek and not Aaron, because Jesus came from Judah and not from Levi (Hebrews 7:11-14).',
       pastoral: 'Leaders carry names. Ask your team whose names they bear before God this week. Keep the point about service, and do not use Aaron’s office to place any modern leader beyond question.',
     },
@@ -36,7 +63,7 @@ export const studies: Study[] = [
       { point: 'Meal offering: fine flour, oil and frankincense.', reference: 'Leviticus 2:1' },
       { point: 'Peace offering: from the herd, male or female, without defect.', reference: 'Leviticus 3:1' },
       { point: 'Sin offering: for sins done unwittingly, “and he will be forgiven”.', reference: 'Leviticus 4:27-31' },
-      { point: 'Trespass offering: the wrong was repaid, with a fifth added.', reference: 'Leviticus 5:15-16' },
+      { point: 'Trespass offering: someone who had wronged Yahweh’s holy things repaid what was owed and added a fifth.', reference: 'Leviticus 5:15-16' },
       { point: 'Life is in the blood, and God gave it on the altar to make atonement.', reference: 'Leviticus 17:11' },
     ],
     interpretation: [
@@ -45,14 +72,14 @@ export const studies: Study[] = [
     ],
     explanation: {
       beginner: 'When people did wrong, they brought an offering. It cost them something, and it taught that sin does real harm. God gave this way so that people could be forgiven and come near.',
-      intermediate: 'The offerings were not all about sin. Some expressed devotion, thanks or fellowship. Notice that the trespass offering included paying the person or the sanctuary back, with a fifth added. Forgiveness did not replace putting things right.',
+      intermediate: 'The offerings were not all about sin. Some expressed devotion, thanks or fellowship. In the case of Leviticus 5:15-16, a wrong involving Yahweh’s holy things, the person also repaid what was owed and added a fifth. Forgiveness did not replace putting things right.',
       advanced: 'Scripture itself guards against mechanical sacrifice. Psalm 51:16-17 and Micah 6:6-8 press for a broken spirit, justice and mercy. Hebrews 10:4 says the blood of bulls and goats cannot take away sins, and reads the yearly repetition as “a yearly reminder of sins” (10:3).',
       pastoral: 'Some hearers will find this disturbing, and some carry guilt that they have never spoken about. Move slowly from Leviticus 4 to its promise of forgiveness, and do not leave anyone thinking they must pay for what Christ has done.',
     },
     meditate: { reference: 'Psalms 51:17', prompt: 'What would it mean to bring God your real condition today, and not a performance?' },
     practise: 'Is there someone you have wronged? Take one step this week to put it right, not only to say sorry.',
     questions: [
-      { id: 's-fifth', prompt: 'What did the trespass offering require besides the ram?', options: ['A forty-day fast', 'Repaying the wrong and adding a fifth', 'A journey to Mount Sinai'], answer: 1, why: 'The person made restitution and added a fifth part to it.', reference: 'Leviticus 5:16' },
+      { id: 's-fifth', prompt: 'In Leviticus 5:15-16 someone sins regarding Yahweh’s holy things. What did he owe besides the ram?', options: ['A forty-day fast', 'Repayment for the holy thing, and a fifth more', 'A journey to Mount Sinai'], answer: 1, why: 'He made restitution for the wrong done regarding the holy thing, and added a fifth part to it.', reference: 'Leviticus 5:15-16' },
       { id: 's-blood', prompt: 'What does Hebrews say about the blood of bulls and goats?', options: ['It cannot take away sins', 'It was offered only once', 'It was never commanded'], answer: 0, why: 'Hebrews says it is impossible that it should take away sins.', reference: 'Hebrews 10:4' },
     ],
   },
@@ -98,12 +125,12 @@ export const studies: Study[] = [
     ],
     interpretation: [
       'Hebrews 8:13 says the first covenant is “becoming old”. Christians differ on what this means for God’s promises to Israel. Read it beside Romans 9-11, and do not use it to look down on Jewish people.',
-      'Exodus places the incense altar outside the veil (30:6), while Hebrews 9:3-4 lists it with the Most Holy Place. Some think Hebrews speaks of its purpose rather than its position. Others read the word as a censer.',
+      'Exodus places the incense altar outside the veil (Exodus 30:6), while Hebrews 9:3-4 lists it with the Most Holy Place. Some think Hebrews speaks of its purpose rather than its position. Others read the word as a censer.',
       'Churches differ on how the Lord’s Supper relates to Christ’s one offering. Catholic, Orthodox and many Protestant traditions all affirm that he died once for all, and explain the meal differently.',
     ],
     explanation: {
       beginner: 'The priests had to keep standing, because their work was never finished. Hebrews says that Jesus offered himself once and then sat down. The work is complete, so we can come to God with confidence.',
-      intermediate: 'Follow three contrasts: many priests and one priest, many offerings and one offering, a copy and the reality. Then notice that the argument ends in action: “let’s draw near”, “let’s hold fast”, “Let’s consider how to provoke one another to love and good works”.',
+      intermediate: 'Follow three contrasts: many priests and one priest, many offerings and one offering, a copy and the reality. Then notice that the argument ends in action: “let’s draw near”, “let’s hold fast”, “Let’s consider how to provoke one another to love and good works” (10:22-24).',
       advanced: 'Hebrews builds from Scripture: Psalm 110 for the priest who sits, Jeremiah 31 for the new covenant (8:8-12), and Psalm 40 for the body prepared (10:5-7). Its wording of Psalm 40 follows the Greek Old Testament, where the Hebrew speaks of ears that are opened.',
       pastoral: 'Hebrews was written to tired believers tempted to stop meeting (10:25). Preach the finished work first and the exhortation second. Reversed, it becomes a burden.',
     },
