@@ -89,6 +89,7 @@ test('AR session starts, hides the desert, and gives it back when it ends', asyn
   await page.waitForTimeout(2000);
   // Nothing is drawn until a surface is chosen
   expect((await page.evaluate(() => (window as any).__churchos.stats())).triangles).toBeLessThan(5000);
+  await page.addStyleTag({ content: '[data-webxr_runtime]{pointer-events:none}' }); // the emulator lays its own canvas over the page; a phone does not
   const size = () => page.evaluate(() => (window as any).__churchos.arScaleNow());
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Smaller' }).click();
   expect(await size()).toBeLessThan(0.02); await page.getByRole('button', { name: 'Full size' }).click(); expect(await size()).toBe(1);

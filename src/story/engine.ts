@@ -341,7 +341,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     ground = camp ? new Ground(-32, -30, 44, 30, 0.25, blockedAt) : new Ground(-24, -13, 36, 13, 0.2, (x, z) => solid(x / CUBIT, z / CUBIT)); events.length && record(`now at the ${to}`);
     const held_ = things.heldBy('guide'); if (held_) things.put(held_.id); people.guide.act = 'rest';
     if (camp) { minds.guide.restart(guideDay); people.guide.object.position.set(6.9, 0, 0.6); visitor.x = 9.5; visitor.z = 0.8; } else { minds.guide.restart(sanctuaryDay); people.guide.object.position.set(28.2, 0, -0.9); people.guide.object.rotation.y = 1.3; visitor.x = 31; visitor.z = 0.4; }
-    visitor.yaw = Math.PI / 2; visitor.pitch = 0; visitor.path = []; tell(); await pauseFor(1400); o.onFade(null);
+    visitor.yaw = Math.PI / 2; visitor.pitch = 0; visitor.path = []; tell(); await pauseFor(3200); o.onFade(null);
   };
 
   const api: StoryEngine = {

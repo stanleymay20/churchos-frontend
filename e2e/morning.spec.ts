@@ -29,18 +29,18 @@ test('the whole story, starting with the craftswoman, with the sound off', async
   await page.evaluate(() => { const s = (window as any).__story; s.put(3.4, 3.2); s.look(1.0, -0.5); }); await run(page, 1);
   await page.getByRole('button', { name: 'Pick up: Scarlet thread' }).click(); await run(page, 7); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
   await stand(page, 'weaver'); await run(page, 1); await page.getByRole('button', { name: 'Offer it' }).click(); await run(page, 2);
-  await expect(page.getByText("We've been asked to stop collecting.")).toBeVisible(); expect((await state(page)).things.filter((t: any) => t.id === 'scarlet')).toHaveLength(1); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
+  await expect(page.locator('[aria-live=polite]').getByText("We've been asked to stop collecting.")).toBeVisible(); expect((await state(page)).things.filter((t: any) => t.id === 'scarlet')).toHaveLength(1); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
   await run(page, 10); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.4, -1.6); s.look(1.05, -0.2); }); await run(page, 30);
   const s = await state(page); expect(s.uncovered).toBe(true); expect(s.memory.seenStore).toBe(true); expect(s.memory.said).toContain('explain');
   await page.getByRole('button', { name: 'Put it down' }).click(); await page.evaluate(() => (window as any).__story.ask('building')); await run(page, 14);
-  await page.getByRole('button', { name: 'See it finished, months later' }).click(); await expect(page.getByText('Some months later.')).toBeVisible(); await expect.poll(async () => (await state(page)).place).toBe('sanctuary');
+  await Promise.all([expect(page.getByText('Some months later.')).toBeVisible(), page.getByRole('button', { name: 'See it finished, months later' }).click()]); await expect.poll(async () => (await state(page)).place).toBe('sanctuary');
   await run(page, 9); expect(await colours(page)).toBeGreaterThan(40); expect((await log(page)).some(x => x === 'says guide: months')).toBe(true); expect((await state(page)).people.weaver.visible).toBe(false);
   await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'Scripture', exact: true }).click(); await expect(page.getByText('Exodus 36:3-7, World English Bible')).toBeVisible();
 });
 test('finding the store alone first, interrupting, leaving and coming back', async ({ page }) => {
   await enter(page); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.8, -1.0); s.look(1.1, -0.2); }); await run(page, 26);
   let did = await log(page); expect(did).toContain('visitor finds the store'); expect(did).toContain('says guide: found');
-  await stand(page, 'guide'); await run(page, 1); await page.evaluate(() => (window as any).__story.ask('q_leads')); await run(page, 3); await page.evaluate(() => (window as any).__story.ask('written')); await run(page, 1);
+  await stand(page, 'guide'); await run(page, 1); await page.evaluate(() => (window as any).__story.ask('q_leads')); for (let i = 0; i < 12 && (await state(page)).voice !== 'q_leads'; i++) await run(page, 1); expect((await state(page)).voice).toBe('q_leads'); await page.evaluate(() => (window as any).__story.ask('written')); await run(page, 1);
   did = await log(page); expect(did).toContain('interrupted q_leads'); expect((await state(page)).voice).not.toBe('q_leads');
   await stand(page, 'weaver'); await run(page, 12); await page.evaluate(() => (window as any).__story.put(26, 1)); await run(page, 30); await stand(page, 'weaver'); await run(page, 3); expect(await log(page)).toContain('says weaver: w_back');
   await page.evaluate(() => (window as any).__story.replay()); await run(page, 1); const s = await state(page); expect(s.memory.met).toEqual([]); expect(s.things.every((t: any) => t.holder === null || t.holder === 'guide' || t.holder === 'elder')).toBe(true);
@@ -70,6 +70,7 @@ test('VR and AR start, hold the right size, and give the world back', async ({ p
   await page.goto('/episodes/enough'); await expect(page.locator('[data-status=ready]')).toBeVisible({ timeout: 200000 }); await page.getByRole('button', { name: 'Enter without sound' }).click();
   const menu = async (n: string) => { await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: n }).click(); }, end = () => page.evaluate(() => (window as any).__xr.activeSession.end());
   await menu('Enter VR'); await expect.poll(async () => (await state(page)).mode).toBe('vr'); await page.waitForTimeout(1500); await end(); await expect.poll(async () => (await state(page)).mode).toBe('none');
+  await page.addStyleTag({ content: '[data-webxr_runtime]{pointer-events:none}' }); // the emulator lays its own canvas over the page; a phone does not
   await menu('Workshop on your table (AR)'); await expect.poll(async () => (await state(page)).mode).toBe('ar'); expect((await state(page)).scale).toBe(0.05); expect((await state(page)).landVisible).toBe(false);
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Smaller' }).click(); await page.getByRole('button', { name: 'Life size' }).click(); expect((await state(page)).scale).toBe(1);
   await end(); await expect.poll(async () => (await state(page)).mode).toBe('none'); const s = await state(page); expect([s.scale, s.landVisible, s.placeVisible]).toEqual([1, true, true]); await expect(page.getByRole('button', { name: 'Menu' })).toBeEnabled();
