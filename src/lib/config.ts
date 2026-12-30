@@ -11,3 +11,7 @@ export const FIREBASE = {
 };
 export const apiConfigured = /^https?:\/\//.test(API_URL);
 export const signInConfigured = apiConfigured && Object.values(FIREBASE).every(Boolean);
+
+/** Sign-in emulator for tests on this machine. Ignored on any other address. */
+const local = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+export const AUTH_EMULATOR = local ? read(process.env.REACT_APP_FIREBASE_AUTH_EMULATOR) : '';

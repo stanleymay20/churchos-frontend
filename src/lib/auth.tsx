@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Auth } from 'firebase/auth';
 import { api, messageFor, setTokenSource } from './api';
-import { FIREBASE, signInConfigured } from './config';
+import { AUTH_EMULATOR, FIREBASE, signInConfigured } from './config';
 
 export interface Me { id: number; name: string; role: string; permissions: string[] }
 interface AuthState {
@@ -17,7 +18,11 @@ export const useAuth = () => useContext(AuthContext);
 let authPromise: Promise<Auth> | null = null;
 const loadAuth = () => {
   authPromise = authPromise || Promise.all([import('firebase/app'), import('firebase/auth')])
-    .then(([app, auth]) => auth.getAuth(app.initializeApp(FIREBASE)));
+    .then(([app, sdk]) => {
+      const auth = sdk.getAuth(app.initializeApp(FIREBASE));
+      if (AUTH_EMULATOR) sdk.connectAuthEmulator(auth, AUTH_EMULATOR, { disableWarnings: true });
+      return auth;
+    });
   return authPromise;
 };
 
@@ -25,6 +30,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(signInConfigured);
   const [error, setError] = useState('');
+  const cache = useQueryClient();
 
   useEffect(() => {
     if (!signInConfigured) return undefined;
@@ -35,8 +41,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const auth = await loadAuth();
         if (cancelled) return;
         setTokenSource(async () => (auth.currentUser ? auth.currentUser.getIdToken() : null));
+        let last: string | null | undefined;
         stop = auth.onAuthStateChanged(async user => {
           setError('');
+          // On a shared computer, nothing one person loaded may be there for the next
+          if (last !== undefined && last !== (user?.uid || null)) { setMe(null); cache.clear(); }
+          last = user?.uid || null;
           if (!user) { setMe(null); setLoading(false); return; }
           setLoading(true);
           try { setMe((await api.get<Me>('/me')).data); }
@@ -46,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch { setError('Sign-in could not be loaded.'); setLoading(false); }
     })();
     return () => { cancelled = true; stop(); };
-  }, []);
+  }, [cache]);
 
   const value = useMemo<AuthState>(() => ({
     me, loading, error,
