@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 /** The three scenes named in the original ChurchOS. Mount Sinai is the first one built. */
 const PLANNED = [

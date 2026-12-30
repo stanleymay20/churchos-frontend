@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Link, Outlet } from 'react-router-dom';
+import { NavLink, Link, Outlet } from 'react-router';
 import { Menu, ScrollText, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { signInConfigured } from '../lib/config';

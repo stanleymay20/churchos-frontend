@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, Maximize, MessageCircle, X } from 'lucide-react';
 import { Scripture } from '../components/Scripture';
 import { tabernacle as lesson } from '../learning/tabernacle';

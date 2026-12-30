@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { Notice } from '../components/Guard';
 import { useAuth } from '../lib/auth';
 import { signInConfigured } from '../lib/config';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 const MODULES: [string, string, 'Open' | 'Needs server' | 'Planned'][] = [
   ['Holy Land Scene', 'Walk through the Tabernacle at Sinai', 'Open'],

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 import { Guard } from './components/Guard';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { Quiz } from './pages/LessonPage';
 import { tabernacle } from './learning/tabernacle';
 
