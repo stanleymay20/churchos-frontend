@@ -1,6 +1,7 @@
 # ChurchOS recovery report
 
-30 December 2026. Phase 0, Phase 1 and the first ScrollXR scene.
+30 December 2026. Phase 0, Phase 1 and the first ScrollXR scene. For the state of the rebuilt Tabernacle, sign-in and tests,
+see [TRACEABILITY](TRACEABILITY.md); the figures below describe the first recovery round.
 
 ## Why the site did not work
 

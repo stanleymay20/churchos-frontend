@@ -13,6 +13,7 @@ March-August 2025 conversations behind it were not available to check.
 | S3 | `churchos-backend`, all 5 commits and Railway deployment records | 11-28 Jul 2025 |
 | S4 | Gmail: Namecheap, Railway and Google account notices | Jul 2025 - Jul 2026 |
 | S5 | `Bible-ARVR-App`, including unmerged branches | Apr-Jun 2026 |
+| S7 | Code search across all of Stanley's GitHub repositories | Apr 2025 - 2026 |
 | S6 | ChatGPT recovery summary and two directives, supplied by Stanley | Dec 2026 |
 
 Claude conversations were searched and hold nothing about ChurchOS before this date.
@@ -21,26 +22,39 @@ Claude conversations were searched and hold nothing about ChurchOS before this d
 
 | Requirement | Evidence | Class | July 2025 state | State on this branch | Next action |
 |---|---|---|---|---|---|
-| Walk the Bible, Genesis to Revelation, in AR/VR | S1 | Historically verified | Not built | One scene (Exodus) and a reusable schema | Add scenes one at a time |
-| Lifelike characters by voice (GPT and Whisper) | S1 | Historically verified | Text form calling an address that did not exist | Stand-in figure with written answers | Digital-human decision, then theological review |
+| Walk the Bible, Genesis to Revelation, in AR/VR | S1 | Historically verified | Not built | One scene, plus a planned list from Genesis to Revelation at `/bible` | Add scenes one at a time |
+| Lifelike characters by voice (GPT and Whisper) | S1 | Historically verified | Text form calling an address that did not exist | Realistic guide with recorded voice and matching mouth movement, written answers | Theological review; live AI stays off |
 | WebXR and Unity | S1 | Historically verified | Label only, no 3D library installed | WebXR working in an emulator | Test on real devices |
 | Supabase backend | S1 | Historically verified, then superseded | FastAPI and Firebase were built instead (S3) | FastAPI kept | Owner decision, not urgent |
 | EXOUSIA access control | S1, S2, S3 | Historically verified | Fixed badge, no enforcement in the browser | Enforced on the server and tested | Tenant separation |
 | Translation module | S1 | Historically verified | Language list only (en, de, fr, twi, hausa, yoruba, he, ar) | Not built | Later phase |
-| Scroll Identity (Tribe, Gate, Scroll Name, Flame Type) | S1 | Historically verified | Not built | Not built | **Owner decision**: must not assign spiritual rank |
-| ScrollCourt | S1 | Historically verified | Not built here; `scroll-justice-prophecy-ai` is separate | Not built | **Owner decision**: conflicts with the 2026 integrity rules unless human-led |
-| WitnessVault (testimonies) | S1 | Historically verified | Not built | Not built | Consent design first |
-| FlamePulse (spiritual growth tracking) | S1 | Historically verified | Not built | Not built | **Conflicts** with "do not measure spiritual maturity" |
-| ScrollCoin earned by prayer time and "prophetic impact" | S2 | Historically verified | Broken config file | Removed from the branch, kept in history | **Conflicts** with "never assign spiritual rankings" |
+| Scroll Identity (Tribe, Gate, Scroll Name, Flame Type) | S1; S7: "Sacred Scroll Identity" profile in `scroll-justice-prophecy-ai`; course SCU001 in `zion-scroll-forge` | Historically verified | Not built | Not built | Redesign proposed |
+| ScrollCourt | S1; S7: `scroll-justice-prophecy-ai` and its 2026 successor (91 files), ScrollUniversity for accountability | Historically verified | Built elsewhere, not in ChurchOS | Not built | Redesign proposed |
+| WitnessVault (testimonies) | S1 only | Historically verified, no detail found | Not built | Not built | Redesign proposed |
+| FlamePulse (spiritual growth tracking) | S1 only | Historically verified, no detail found | Not built | Not built | Redesign proposed |
+| ScrollCoin | S2: earned by prayer time and "prophetic impact". S7: `scrollwrappedcodex` (6 Jul 2025) by contributions; wallet in ScrollUniversity, later ScrollGold | Historically verified | Broken config file | Not in the app; kept in history | Redesign proposed |
 | Sacred Giving | S2 | Historically verified | Invented totals | Removed from the branch, kept in history | Needs finance and legal design |
 | Holy Land: Emmaus, Gethsemane, Mount Sinai | S2 | Historically verified | Emoji and "3D Scene Loading..." | Mount Sinai built | Emmaus, Gethsemane |
 | Dashboard, Prayer Portal, Composer, Scroll Seal | S2, S3 | Historically verified | Screens without a working server | Rebuilt against tested endpoints | Connect staging |
 | Go Live With Heaven, Mobile Control | S2, S3 | Historically verified | Returned made-up ids; no streaming | Listed as planned | Choose a streaming service |
 | ScrollLicense | S2, S3 | Historically verified | Page not linked; activation unsafe | Safe server flow, no page | Privacy notice, then page |
-| ScrollXR, ScrollBible as separate platforms | S6 (a small `ScrollBible` verse component in S2) | Partially verified | Not built | ScrollXR layer started | Continue |
-| ScrollWitness: Genesis LIVE, ScrollWalk, ScrollAR, ScrollVision, ScrollPossess, ScrollEncounter, ScrollTabernacle, ScrollAutoCharacterForge, ScrollWorship Studio, LambMemoryCore, SpiritHoverEngine, Super GUI | S6 only | Partially verified (relayed) | No trace found | Ideas informed the scene | **Export the 2025 ChatGPT chats** to verify |
+| ScrollXR | S7: `scrollintel-ai-system` (Jul 2025, viewing data in XR); `zion-scroll-forge` specs (from 13 Oct 2025, walking through biblical scenes) | Historically verified | Not in ChurchOS | Working scene engine | Real devices |
+| ScrollBible | S2 (a small verse component); S7: "Faculty of ScrollBible & Theology" | Historically verified, meanings differ | Small component | Verse display and studies | Continue |
+| ScrollWitness | S7: `scroll_witness_logs`, an audit log of oaths and recordings (from Apr 2025); reviewing elders and a seal | Historically verified, **but not as the immersive Bible** described in S6 | Not in ChurchOS | - | Owner to choose the meaning |
+| ScrollWorship | S7: "ScrollWorship & Word sessions" in ScrollUniversity | Partially verified; no "Studio" found | - | Not built | Export the chats |
+| ScrollVision | S7: evidence-grounded pictures in `scroll-wisdom-weave` (May 2026) | A later idea with the same name | - | Not built | Export the chats |
+| Genesis LIVE, ScrollWalk, ScrollAR, ScrollPossess, ScrollEncounter, ScrollTabernacle, ScrollAutoCharacterForge, LambMemoryCore, SpiritHoverEngine, Super GUI | S6 only. Searched every repository, Drive and Gmail | Relayed, not verified | No trace in the sources read | Ideas informed the scene | **Export the 2025 ChatGPT chats.** Absence here does not prove they were never designed |
 | Church administration suite | S6 | Newly proposed | - | - | Validate with a real church |
-| Education, memorisation, formation pathways | S6 (30 Dec 2026) | Newly proposed | - | First lesson, quiz and spaced review | Scholar review, more lessons |
+| Education, memorisation, formation pathways | S6 (30 Dec 2026) | Newly proposed | - | Lesson, four studies at four levels, review that adapts to missed questions | Scholar review, more lessons |
+
+## Corrections and decisions, 30 December 2026
+
+- An earlier version said there was no trace of ScrollWitness, ScrollXR and others. That was wrong: only the ChurchOS
+  repositories had been searched.
+- The owner decided that no recovered concept is discarded, and that scenes may show Jesus within Scripture's own account.
+  See CONCEPT_REDESIGN and THEOLOGICAL_INTEGRITY.
+- **Original Firebase project: no evidence it ever existed.** The July 2025 website never loaded Firebase, its settings were
+  placeholders, and no project email was found. The owner can confirm by signing in to the Firebase console.
 
 ## Reusable find
 

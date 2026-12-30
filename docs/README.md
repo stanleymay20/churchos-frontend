@@ -1,0 +1,19 @@
+# ChurchOS documentation
+
+| Topic | File |
+|---|---|
+| What was wrong, and what was recovered | [RECOVERY_REPORT](RECOVERY_REPORT.md), [HISTORICAL_RECOVERY_REGISTER](HISTORICAL_RECOVERY_REGISTER.md) |
+| Requirement to code to test, and progress by area | [TRACEABILITY](TRACEABILITY.md) |
+| ScrollCoin, FlamePulse, Scroll Identity, ScrollCourt, WitnessVault, EXOUSIA | [CONCEPT_REDESIGN](CONCEPT_REDESIGN.md) |
+| Scene, voice and headset code | [SCROLLXR_ARCHITECTURE](SCROLLXR_ARCHITECTURE.md), [adr/0001](adr/0001-scrollxr-web-first.md) |
+| Guides and digital humans | [CHARACTER_ENGINE_SPEC](CHARACTER_ENGINE_SPEC.md) |
+| Genesis to Revelation, and how to add a scene | [BIBLICAL_UNIVERSE_SPEC](BIBLICAL_UNIVERSE_SPEC.md) |
+| Interface rules | [SUPER_GUI_DESIGN_SYSTEM](SUPER_GUI_DESIGN_SYSTEM.md) |
+| Devices and manual test steps | [DEVICE_COMPATIBILITY](DEVICE_COMPATIBILITY.md) |
+| Tests | [TEST_STRATEGY](TEST_STRATEGY.md) |
+| Security, privacy, open risks | [SECURITY_AND_PRIVACY](SECURITY_AND_PRIVACY.md) |
+| Staging, release, backup and restore | [DEPLOYMENT_AND_RECOVERY](DEPLOYMENT_AND_RECOVERY.md) |
+| Learning together online | [SHARED_EXPERIENCES](SHARED_EXPERIENCES.md) |
+| Order of work, blockers, release gate | [ROADMAP_AND_BLOCKERS](ROADMAP_AND_BLOCKERS.md) |
+| Scripture handling and review questions | [THEOLOGICAL_INTEGRITY](THEOLOGICAL_INTEGRITY.md) |
+| Where every asset came from | [ASSET_LICENSING](ASSET_LICENSING.md) |
