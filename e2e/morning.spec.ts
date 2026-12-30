@@ -33,7 +33,7 @@ test('the whole story, starting with the craftswoman, with the sound off', async
   await run(page, 10); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.4, -1.6); s.look(1.05, -0.2); }); await run(page, 30);
   const s = await state(page); expect(s.uncovered).toBe(true); expect(s.memory.seenStore).toBe(true); expect(s.memory.said).toContain('explain');
   await page.getByRole('button', { name: 'Put it down' }).click(); await page.evaluate(() => (window as any).__story.ask('building')); const go = page.getByRole('button', { name: 'See it finished, months later' }); for (let i = 0; i < 30 && !(await go.isVisible()); i++) await run(page, 1); await expect(go).toBeVisible(); // he has to finish speaking first
-  await Promise.all([expect(page.getByText('Some months later.')).toBeVisible(), go.click()]); await expect.poll(async () => (await state(page)).place).toBe('sanctuary');
+  await go.click(); await expect(page.getByText('Some months later.')).toBeVisible(); await run(page, 1.5); await expect.poll(async () => (await state(page)).place).toBe('sanctuary'); await expect(page.getByText('Some months later.')).toBeVisible(); await run(page, 4); await expect(page.getByText('Some months later.')).toBeHidden(); // the card stays long enough to read
   await run(page, 9); expect(await colours(page)).toBeGreaterThan(40); expect((await log(page)).some(x => x === 'says guide: months')).toBe(true); expect((await state(page)).people.weaver.visible).toBe(false);
   await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('button', { name: 'Scripture', exact: true }).click(); await expect(page.getByText('Exodus 36:3-7, World English Bible')).toBeVisible();
 });

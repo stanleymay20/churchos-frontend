@@ -331,7 +331,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     yield wait(0.8); yield* tellIt('months'); yield wait(0.6); yield face(p, p.x + 0.6, -12); p.aim = new THREE.Vector3(50 * CUBIT, 1.4, -6 * CUBIT); p.act = 'point'; yield* tellIt('look'); p.act = 'rest'; yield walk(p, 27.2, -2.9); yield face(p, visitor.x, visitor.z); yield wait(2.5); yield* tellIt('meaning'); yield during(wait(7), () => { p.gaze = new THREE.Vector3(-10, 3, 0); }); yield* tellIt('goin');
     for (;;) { p.gaze = null; yield until(() => toVisitor(p) > 5.5, 6); if (toVisitor(p) > 5.5) { const f = forward(); yield walk(p, visitor.x - f.x * 1.6 - f.z * 1.2, visitor.z - f.z * 1.6 + f.x * 1.2, 1.35, 1.1); } else { yield during(wait(3), () => { p.gaze = toVisitor(p) < 3 ? eye : new THREE.Vector3(-14, 2, 0); }); } }
   }
-  const pauseFor = (ms: number) => new Promise(resolve => { setTimeout(resolve, manual ? 0 : ms); });
+  const pauseFor = (ms: number) => new Promise<void>(resolve => { const until = now + ms / 1000, look = () => { if (now >= until) resolve(); else setTimeout(look, 15); }; if (manual) look(); else setTimeout(resolve, ms); }); // when stepped by hand, time is the story's own
   const move2 = async (to: Memory['place']) => {
     if (memory.place === to) return; voices.hush(); talking = null; o.onFade(to === 'sanctuary' ? 'Some months later. The first month of the second year (Exodus 40:17).' : 'Back to the morning in the workshop.'); await pauseFor(900);
     const camp = to === 'camp'; const th = things.heldBy('visitor'); if (th) things.put(th.id); inspecting = false; memory.place = to; canGo = false;
