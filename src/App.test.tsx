@@ -9,7 +9,7 @@ import { tabernacle } from './learning/tabernacle';
 const open = (path: string) => { window.history.pushState({}, '', path); render(<App />); };
 test('home offers the working modules and shows no invented person', async () => {
   open('/');
-  expect(screen.getByRole('link', { name: 'Enter the scene' })).toHaveAttribute('href', '/holy-land/tabernacle');
+  expect(screen.getByRole('link', { name: 'Enter the camp' })).toHaveAttribute('href', '/episodes/enough');
   expect(screen.getAllByRole('link', { name: 'Holy Land' }).length).toBeGreaterThan(0);
   expect(document.body).not.toHaveTextContent(/Prophet Sarah|Nation Seer/);
 });

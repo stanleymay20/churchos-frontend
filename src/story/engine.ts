@@ -27,7 +27,7 @@ interface Options { onView(v: View): void; onFade(text: string | null): void; on
 
 const CROWD: Look[] = [
   { tunic: '#8d7352', scarf: '#d9cbb0', sash: '#4c2f22' }, { tunic: '#6d5a48', scarf: '#8a4b34', sash: '#c9b185' }, { tunic: '#c9b48e', scarf: '#5b6b7a', sash: '#6a2b22' }, { tunic: '#4c5b63', scarf: '#d6c6a4', sash: '#8d6b3c' },
-  { tunic: '#a4633f', scarf: '#e4d8bf', sash: '#33261d' }, { tunic: '#b7a27c', scarf: '#6d3228', sash: '#574632' }, { tunic: '#6f6a4e', scarf: '#c7b38c', sash: '#7c3427' }, { tunic: '#d8c8a6', scarf: '#3f4d63', sash: '#8a5a32' },
+  { tunic: '#86674f', scarf: '#e4d8bf', sash: '#33261d' }, { tunic: '#b7a27c', scarf: '#6d3228', sash: '#574632' }, { tunic: '#6f6a4e', scarf: '#c7b38c', sash: '#7c3427' }, { tunic: '#d8c8a6', scarf: '#3f4d63', sash: '#8a5a32' },
 ];
 
 export const createStory = async (host: HTMLElement, o: Options): Promise<StoryEngine> => {
@@ -45,13 +45,13 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const sun = new THREE.DirectionalLight('#ffd9a8', 4.3); sun.position.set(34, 21, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 90 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   const skyLight = new THREE.HemisphereLight('#b9cdea', '#d8b083', 1.35); scene.add(sun, sun.target, skyLight);
 
-  const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#5f7aa6', scarf: 'striped', sash: '#a5522f' }, 2), smith: new Person(smithy, undefined, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
+  const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#5f7aa6', scarf: 'striped', sash: '#a5522f' }, 2), smith: new Person(smithy, { tunic: '#8f7257', scarf: '#c9b48e', sash: '#3b2a20' }, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
   const crowdSet = new Set<Person>(), crowd: { person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
   Object.values(people).forEach(p => place.add(p.object));
   let ground = new Ground(-32, -30, 44, 30, 0.25, blockedAt), memory: Memory = fresh();
   const things = new Things(), dist = (a: { x: number; z: number }, x: number, z: number) => Math.hypot(a.x - x, a.z - z);
   const spot = (id: string, name: string, x: number, y: number, z: number, reading?: string) => things.add(id, name, [x, y, z], reading);
-  spot('scarlet', 'Scarlet thread', STOOL.x + 0.02, STOOL.top, STOOL.z); spot('blue', 'Blue thread', 5.85, 0.5, 2.4);
+  spot('scarlet', 'Scarlet thread', STOOL.x + 0.02, STOOL.top, STOOL.z); spot('blue', 'Blue thread', 5.85, 0.35, 2.4);
   spot('spindle', 'Spindle', BENCH.x + 0.95, BENCH.top, BENCH.z + 0.25, 'spindle'); spot('gold', 'Gold jewellery', BENCH.x + 0.55, BENCH.top, BENCH.z - 0.15, 'gold'); spot('mirror', 'Bronze mirror', BENCH.x + 0.1, BENCH.top, BENCH.z + 0.2, 'mirror');
   spot('board', 'Piece of acacia', BENCH.x - 0.95, BENCH.top, BENCH.z + 0.25, 'board'); spot('linen', 'Fine linen', BENCH.x - 0.5, BENCH.top, BENCH.z - 0.2, 'linen'); spot('goat', 'Goat hair cloth', BENCH.x - 1.0, BENCH.top, BENCH.z - 0.2, 'goat'); spot('hammer', 'Hammer', BENCH.x - 0.3, BENCH.top, BENCH.z + 0.28, 'hammer');
   ['coil1', 'coil2', 'coil3'].forEach((id, i) => spot(id, 'Coil of cord', COILS.x, i * 0.14, COILS.z, 'cord')); spot('wood', 'Firewood', LOGS.x - 0.1, 0.46, LOGS.z + 0.1); spot('bundle', 'Bundle of thread', 17, 0, -5);
@@ -279,7 +279,8 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     let dx = 0, dz = 0; const v = 1.75 * dt;
     if (f || s) { visitor.path = []; after = null; const h = mode === 'vr' ? camera.getWorldDirection(tmp).setY(0).normalize().clone() : forward(), n = Math.max(1, Math.hypot(f, s)); dx = (h.x * f - h.z * s) / n * v; dz = (h.z * f + h.x * s) / n * v; }
     else if (visitor.path.length) { const [x, z] = visitor.path[0], d = dist(visitor, x, z); if (d < 0.12 + v) { visitor.path.shift(); if (!visitor.path.length && after) { const go_ = after; after = null; go_(); } } else { dx = (x - visitor.x) / d * v; dz = (z - visitor.z) / d * v; } }
-    const x0 = visitor.x, z0 = visitor.z; if (free(visitor.x + dx, visitor.z + dz)) { visitor.x += dx; visitor.z += dz; } else if (free(visitor.x + dx, visitor.z)) visitor.x += dx; else if (free(visitor.x, visitor.z + dz)) visitor.z += dz; else if (visitor.path.length) { visitor.path = []; if (after) { const go_ = after; after = null; go_(); } }
+    const x0 = visitor.x, z0 = visitor.z; const way = dx || dz ? [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4].map(q => [dx * Math.cos(q) - dz * Math.sin(q), dx * Math.sin(q) + dz * Math.cos(q)].map(k => k * Math.cos(q * 0.8))).find(([a, b]) => free(visitor.x + a, visitor.z + b)) : null; // slide round what is in the way
+    if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if (!dx && !dz) { /* standing */ } else if (visitor.path.length) { visitor.path = []; if (after) { const go_ = after; after = null; go_(); } }
     const moved = Math.hypot(visitor.x - x0, visitor.z - z0); visitor.still = moved > 0.0005 ? 0 : visitor.still + dt; walked += moved; bob += ((moved > 0.0005 && !o.reducedMotion && mode === 'none' ? 1 : 0) - bob) * Math.min(1, dt * 6); if (Math.floor(walked / 0.72) !== Math.floor((walked - moved) / 0.72)) sound?.tap('step', [visitor.x, 0.05, visitor.z], 0.35);
     if (third) { avatar.object.position.set(visitor.x, 0, visitor.z); const turn = moved > 0.0005 ? Math.atan2(visitor.x - x0, visitor.z - z0) : avatar.object.rotation.y; avatar.object.rotation.y += Math.atan2(Math.sin(turn - avatar.object.rotation.y), Math.cos(turn - avatar.object.rotation.y)) * Math.min(1, dt * 8); avatar.speed = 0; pushed = moved / Math.max(dt, 0.001); }
   };

@@ -59,7 +59,7 @@ export const buildWorkshop = (t: Textures, kit: ReturnType<typeof makeKit>, tent
   const baskets: THREE.BufferGeometry[] = [], piles: Record<keyof typeof dye, THREE.BufferGeometry[]> = { blue: [], purple: [], scarlet: [], white: [] }, tones = ['blue', 'purple', 'scarlet', 'white'] as const;
   const fill = (x: number, z: number, s: number, colour: keyof typeof dye, heap: number) => {
     baskets.push(basket.clone().rotateY(r() * 6).scale(s, s, s).translate(x, 0, z)); const n = 7 + heap * 7;
-    for (let i = 0; i < n; i++) { const up = i / n, a = r() * 6.28, d = Math.sqrt(r()) * 0.19 * s * (1 - up * 0.6); piles[colour].push(plain.clone().rotateX((r() - 0.5) * 1.2).rotateZ((r() - 0.5) * 1.1).rotateY(r() * 6.28).translate(x + Math.cos(a) * d, 0.2 * s + up * (0.11 + heap * 0.10) * s, z + Math.sin(a) * d)); }
+    for (let i = 0; i < n; i++) { const up = i / n, a = r() * 6.28, d = Math.sqrt(r()) * 0.16 * s * (1 - up * 0.6); piles[colour].push(plain.clone().rotateX((r() - 0.5) * 1.2).rotateZ((r() - 0.5) * 1.1).rotateY(r() * 6.28).translate(x + Math.cos(a) * d, 0.25 * s + up * (0.11 + heap * 0.10) * s, z + Math.sin(a) * d)); }
     if (heap > 1) for (let i = 0; i < 4; i++) { const a = r() * 6.28; piles[colour].push(plain.clone().rotateX((r() - 0.5) * 0.4).rotateY(r() * 6.28).translate(x + Math.cos(a) * 0.4 * s, 0.03, z + Math.sin(a) * 0.4 * s)); } // spilled over
   };
   const S = STORE; for (let j = 0; j < 7; j++) for (let i = 0; i < 2; i++) fill(S.x + 0.55 - i * 0.72 + (r() - 0.5) * 0.12, S.z - 2.25 + j * 0.74 + (r() - 0.5) * 0.12, 0.95 + r() * 0.25, tones[(j + i * 2) % 4], 1 + (r() > 0.45 ? 1 : 0));

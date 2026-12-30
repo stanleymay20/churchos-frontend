@@ -10,6 +10,7 @@ Panels float over the scene and never cover the thing being studied: the view sh
 | Colour | Ink `#17100c`, linen text, one fire-orange accent for the next action |
 | Type | Cinzel for titles only. Inter for reading, including Scripture on a projector |
 | Touch size | 44 px or more |
+| Inside a story | No panels. Only the few things you can do now, one caption, and a menu |
 | Study panel | Three tabs everywhere: Read, Based on, Ask the guide |
 | Phone | Panel rises from the bottom; the scene stays visible above |
 | Headset | Reading panel at eye level, with buttons for previous, next and hear |
