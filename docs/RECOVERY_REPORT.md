@@ -57,6 +57,13 @@ is not reported because the test machine has no graphics card.
 Any real headset or phone; AR surface placement; live Firebase sign-in; a deployed backend; screen-reader use;
 WCAG 2.2 AA; theological or historical accuracy by a qualified reviewer.
 
+## Staging
+
+Netlify is still linked to this repository and builds a preview for pull requests into `main`:
+<https://deploy-preview-3--endearing-mousse-0232e0.netlify.app>. Three Netlify sites watch the repository
+(`endearing-mousse-0232e0`, `melodic-moonbeam-41aeae`, `stellar-beijinho-cc4d34`). Two are probably duplicates.
+There is no backend staging, so ministry tools say "Not connected yet".
+
 ## Preservation
 
 `main` is untouched in both repositories: frontend `487c84930a97b13f962c66a166d1938126fa3f80`, backend
