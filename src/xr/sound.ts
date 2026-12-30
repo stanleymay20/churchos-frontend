@@ -3,7 +3,7 @@ export interface Sound {
   context: AudioContext; setOn(on: boolean): void; isOn(): boolean; listen(x: number, y: number, z: number, fx: number, fz: number): void;
   play(url: string, at: [number, number, number]): Promise<{ time(): number; stop(): void; ended: Promise<void> }>; dispose(): void;
   /** A short sound at a place: a foot on sand, a hammer, wood set down, cloth. */
-  tap(kind: 'step' | 'hammer' | 'wood' | 'cloth', at: [number, number, number], loud?: number): void;
+  tap(kind: 'step' | 'hammer' | 'wood' | 'cloth' | 'goat', at: [number, number, number], loud?: number): void;
   /** A steady sound that can be turned up and down, such as a spindle. */
   whirr(at: [number, number, number]): (level: number) => void;
 }
@@ -54,6 +54,10 @@ export const createSound = (fire: [number, number, number]): Sound | null => {
       const now = c.currentTime, out = panner(at, 1.6), g = c.createGain(); g.connect(out).connect(master);
       if (kind === 'hammer') {
         [[1870, 0.30, 0.5], [2790, 0.18, 0.35], [4230, 0.08, 0.2]].forEach(([f, v, len]) => { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f * (0.985 + Math.random() * 0.03); a.gain.setValueAtTime(v * loud * 0.5, now); a.gain.exponentialRampToValueAtTime(0.0004, now + len); o.connect(a).connect(g); o.start(now); o.stop(now + len); });
+      }
+      if (kind === 'goat') { // a short, wavering bleat
+        const o = c.createOscillator(), w = c.createOscillator(), d = c.createGain(), b = c.createBiquadFilter(), a = c.createGain(), len = 0.55 + Math.random() * 0.25; o.type = 'sawtooth'; o.frequency.setValueAtTime(430, now); o.frequency.linearRampToValueAtTime(355, now + len); w.frequency.value = 17; d.gain.value = 0.45; b.type = 'bandpass'; b.frequency.value = 1150; b.Q.value = 1.3;
+        a.gain.setValueAtTime(0.0001, now); a.gain.exponentialRampToValueAtTime(0.35 * loud, now + 0.05); a.gain.exponentialRampToValueAtTime(0.0004, now + len); const wobble = c.createGain(); wobble.gain.value = 0.6; w.connect(d).connect(wobble.gain); o.connect(b).connect(wobble).connect(a).connect(g); [o, w].forEach(x => { x.start(now); x.stop(now + len); }); o.onended = () => { g.disconnect(); out.disconnect(); }; return;
       }
       const n = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(), shape = { step: [620, 0.13, 0.5], hammer: [2400, 0.03, 0.6], wood: [330, 0.09, 1.1], cloth: [1500, 0.34, 0.16] }[kind];
       n.buffer = hiss; f.type = kind === 'cloth' ? 'highpass' : 'lowpass'; f.frequency.value = shape[0] * (0.85 + Math.random() * 0.3); a.gain.setValueAtTime(0.0001, now); a.gain.exponentialRampToValueAtTime(shape[2] * loud, now + shape[1] * 0.18); a.gain.exponentialRampToValueAtTime(0.0004, now + shape[1]);

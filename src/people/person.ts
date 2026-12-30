@@ -12,7 +12,7 @@ type Hand = [number, number, number, number, number]; // x outward, y, z, finger
 const REST: Hand = [0.23, -0.46, 0.06, 0.35, 0];
 
 export interface Body { scene: THREE.Group; full: boolean }
-const unpack = async (path: string) => {
+export const unpack = async (path: string) => {
   const file = await fetch(`${process.env.PUBLIC_URL || ''}${path}`); if (!file.ok) throw new Error(path);
   let data = await file.arrayBuffer();
   if (new Uint8Array(data)[0] === 0x1f) data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -28,8 +28,9 @@ export const loadBody = async (name: string, full: boolean, t: Textures): Promis
     if (['tunic', 'scarf', 'sash'].includes(kind)) { if (full) { material.normalMap = cloth.normal; material.normalScale.set(0.28, 0.28); } material.map = cloth.map; material.side = THREE.DoubleSide; }
     if (kind === 'hair') { material.transparent = false; material.alphaTest = 0.4; material.depthWrite = true; material.side = THREE.DoubleSide; m.castShadow = false; }
     if (kind === 'eyes') material.roughness = 0.08;
-    if (kind === 'skin') material.roughness = 0.58;
-    const shade = m.geometry.attributes.color as THREE.BufferAttribute | undefined, floor = kind === 'hair' ? 0.25 : 0.62;
+    if (kind === 'skin') { material.roughness = 0.56; material.color.setRGB(1.42, 1.34, 1.27); } // the baked skin is dark in the shade of the awning
+    if (kind === 'hair') material.color.setRGB(2.1, 1.9, 1.75);
+    const shade = m.geometry.attributes.color as THREE.BufferAttribute | undefined, floor = kind === 'hair' ? 0.35 : kind === 'skin' ? 0.8 : 0.62;
     if (shade) { for (let i = 0; i < shade.count; i++) for (let k = 0; k < 3; k++) shade.setComponent(i, k, floor + (1 - floor) * shade.getComponent(i, k)); shade.needsUpdate = true; }
   });
   return { scene, full };
@@ -120,7 +121,7 @@ export class Person {
       case 'refuse': return [[0.10, -0.24, 0.17, 0.3, 0], [0.13 + Math.sin(t * 3.4) * 0.05, -0.02, 0.4, 0.02, -1.15]];
       case 'offer': return [[0.12, -0.2, 0.42, 0.25, -0.2], [0.12, -0.2, 0.42, 0.25, -0.2]];
       case 'carry': return [[0.13, -0.24, 0.29, 0.55, 0], [0.13, -0.24, 0.29, 0.55, 0]];
-      case 'spin': return [[0.13, 0.16 + Math.sin(t * 0.9) * 0.025, 0.27, 0.7, 0], [0.03 + Math.sin(t * 7) * 0.012, -0.13 + Math.sin(t * 0.9) * 0.07, 0.29, 0.75, 0]];
+      case 'spin': return [[0.27, 0.07 + Math.sin(t * 0.9) * 0.025, 0.35, 0.7, 0], [0.03 + Math.sin(t * 7) * 0.012, -0.13 + Math.sin(t * 0.9) * 0.07, 0.29, 0.75, 0]];
       case 'cloth': return [[0.16 + Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0], [0.16 - Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0]];
       case 'hammer': { const u = (t * 0.72) % 1, lift = u < 0.62 ? Math.sin((u / 0.62) * Math.PI * 0.5) : Math.max(0, 1 - (u - 0.62) / 0.11); return [[0.12, -0.33, 0.36, 0.5, 0], [0.11 + lift * 0.09, -0.29 + lift * 0.47, 0.4 - lift * 0.16, 1.0, 0]]; }
       case 'call': return [[0.11, 0.21, 0.23, 0.2, 0], [0.11, 0.21, 0.23, 0.2, 0]];
@@ -175,7 +176,7 @@ export class Person {
     const shape = this.clock && this.cues ? MOUTH[shapeAt(this.cues, this.clock() + 0.03)] : {};
     SPEECH.forEach(k => { const w = shape[k] || 0; this.mouth[k] = approach(this.mouth[k] || 0, w, 20, dt); set(k, this.mouth[k]); });
     if (time > this.blinkAt + 0.17) this.blinkAt = time + 1.8 + ((time * 7.13 + this.seed) % 1) * 3.4;
-    this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.8 : 1));
+    this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.45 : 0.72)); // a full smile on moving lips looks forced
     set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + 0.13 + this.mouth.smile * 0.10)); set('browUp', this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1);
   }
   /** Where the hands meet, for something carried in front. */

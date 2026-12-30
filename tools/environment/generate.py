@@ -85,6 +85,13 @@ def rock(n=512):
     h = fbm(n, 5, 7, 101, .58)+(1-np.abs(tile(n, 6, 120)))*.35; save('rock_color', ramp(lin(h)*.8+fbm(n, 30, 3, 130)*.2+.1, (88, 56, 44), (138, 92, 70), (178, 130, 100))); save('rock_normal', normal(h, 6), 80)
 def smoke(n=256):
     yy, xx = np.mgrid[-1:1:n*1j, -1:1:n*1j]; a = np.clip(1-np.hypot(xx, yy), 0, 1)**1.4*np.clip(.62+fbm(n, 4, 5, 140)*.9, 0, 1); im = np.zeros((n, n, 4), np.uint8); im[..., :3] = 255; im[..., 3] = np.clip(a*255, 0, 255); Image.fromarray(im).save(OUT/'smoke.webp', quality=80)
+def haircloth(n=1024):
+    """Goat-hair cloth as woven strips sewn edge to edge: fine cross threads, streaks of lighter hair, a stitched seam."""
+    yy, xx = np.mgrid[0:n, 0:n]; r = np.random.RandomState(77); per = 5; row = yy//per; shift = gaussian_filter(r.randn(n, n), (1, 60), mode='wrap'); shift /= shift.std()
+    strip = (xx*2)//n; inside = (xx % (n//2))/(n//2); seam = np.exp(-((np.minimum(inside, 1-inside))*n/2/5)**2)
+    tone = r.rand(n//per+1, 2)[row, strip]; band = np.isin((row+strip*7) % 51, (4, 5, 9))*.5; long = gaussian_filter(r.rand(n, n), (.6, 26), mode='wrap'); long = lin(long)
+    round_ = np.abs(np.sin((yy+shift*.8)/per*np.pi)); over = np.sin((xx/4+row*np.pi)); h = round_*.7+over*.22*round_+long*.35-seam*.9
+    save('goat_color', ramp(.10+tone*.26+long*.34+band*.55+round_*.10-seam*.25+fbm(n, 3, 3, 78)*.12, (30, 22, 18), (62, 46, 37), (96, 75, 59), (150, 126, 100))); Image.fromarray(normal(gaussian_filter(h, .7, mode='wrap'), 1.5)).save(OUT/'goat_normal.webp', quality=88)
 if __name__ == '__main__':
-    sand(); weave('linen', 512, 40, [(176, 158, 126), (222, 208, 178), (242, 233, 210)], 200, .5, 2.4); weave('goat', 512, 26, [(26, 19, 16), (52, 39, 32), (84, 66, 54)], 230, 1.2, 3.2)
+    sand(); weave('linen', 512, 40, [(176, 158, 126), (222, 208, 178), (242, 233, 210)], 200, .5, 2.4); haircloth()
     embroidered(); hammered(); rock(); smoke(); terrain_files()

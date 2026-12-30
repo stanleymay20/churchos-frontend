@@ -251,8 +251,8 @@ def weights(o,src=None,force=None):
     elif src is not None: W_={k:w[src] for k,w in full.items()}
     else:
         d,i=bt.query(co,k=12); q=1/(d+.004)**2; q/=q.sum(1)[:,None]; W_={k:(w[:13380][i]*q).sum(1) for k,w in full.items()}
-        if o is scarf:
-            hold=ss(J('neck01')[2]-.02,J('head')[2]+.03,co[:,2]); d,i=cKDTree(ROBE[0]).query(co,k=8); q=1/(d+.004)**2; q/=q.sum(1)[:,None]
+        if o in(scarf,sash):
+            hold=ss(J('neck01')[2]-.02,J('head')[2]+.03,co[:,2])*(o is scarf); d,i=cKDTree(ROBE[0]).query(co,k=8); q=1/(d+.004)**2; q/=q.sum(1)[:,None]
             W_={k:(w[i]*q).sum(1)*(1-hold) for k,w in ROBE[1].items()}; W_['head']=W_.get('head',0)+hold
         if o is tunic:
             # Upper cloth follows the body it touches. The skirt hangs from the hips and is pushed by each leg in turn.
@@ -282,7 +282,7 @@ def weights(o,src=None,force=None):
     o.parent=rig; md=o.modifiers.new('rig','ARMATURE'); md.object=rig
 for o in (tunic,scarf): 
     for g in list(o.vertex_groups): o.vertex_groups.remove(g)
-weights(skin,su); weights(teeth,force='head'); weights(tong,force='head'); weights(lash,force='head'); weights(eyes,force='head'); weights(hair,force='head'); (weights(cord,force='head') if SPEC['cord'] else bpy.data.objects.remove(cord)); weights(tunic); weights(scarf); weights(sash,force='hips')
+weights(skin,su); weights(teeth,force='head'); weights(tong,force='head'); weights(lash,force='head'); weights(eyes,force='head'); weights(hair,force='head'); (weights(cord,force='head') if SPEC['cord'] else bpy.data.objects.remove(cord)); weights(tunic); weights(scarf); weights(sash)
 def export(path,keys_):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in sc.objects if o.type in('MESH','ARMATURE')]
     bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',use_selection=True,export_morph=keys_,export_morph_normal=keys_,export_skins=True,export_apply=False,export_animations=False,export_vertex_color='ACTIVE',export_image_format='AUTO')
