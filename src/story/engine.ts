@@ -45,7 +45,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const sun = new THREE.DirectionalLight('#ffd9a8', 4.3); sun.position.set(34, 21, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 90 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   const skyLight = new THREE.HemisphereLight('#b9cdea', '#d8b083', 1.35); scene.add(sun, sun.target, skyLight);
 
-  const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#6f86ad', scarf: '#e6d3ae', sash: '#a5522f' }, 2), smith: new Person(smithy, undefined, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
+  const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#5f7aa6', scarf: 'striped', sash: '#a5522f' }, 2), smith: new Person(smithy, undefined, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
   const crowdSet = new Set<Person>(), crowd: { person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
   Object.values(people).forEach(p => place.add(p.object));
   let ground = new Ground(-32, -30, 44, 30, 0.25, blockedAt), memory: Memory = fresh();
@@ -151,7 +151,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   // ---- Meeting the visitor
   function* attend(n: Name, ids: string[]): Doing {
     const p = people[n], carrying = things.heldBy(n); talking = n; silence = 0; p.stop(); p.act = carrying ? 'carry' : 'rest';
-    yield during(face(p, visitor.x, visitor.z), () => { p.gaze = eye; }); p.smile = 0.7;
+    yield during(face(p, visitor.x, visitor.z), () => { p.gaze = eye; }); p.smile = 1;
     const rest = () => { p.act = carrying ? 'carry' : 'rest'; };
     for (const id of ids) {
       if (id === 'decline') { p.act = 'refuse'; p.shake = 0.55; p.smile = 1; }

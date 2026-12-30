@@ -35,6 +35,14 @@ export const loadBody = async (name: string, full: boolean, t: Textures): Promis
   return { scene, full };
 };
 
+/** A shawl with woven bands, so it reads as cloth and not as hair. */
+let bands: THREE.CanvasTexture | null = null;
+const striped = () => {
+  if (bands) return bands; const e = document.createElement('canvas'); e.width = 128; e.height = 512; const c = e.getContext('2d') as CanvasRenderingContext2D;
+  c.fillStyle = '#e9dcc0'; c.fillRect(0, 0, 128, 512); [[40, 34, '#7d2a25'], [82, 8, '#2c3f6b'], [98, 5, '#7d2a25'], [250, 6, '#2c3f6b'], [264, 14, '#7d2a25'], [286, 6, '#2c3f6b'], [430, 9, '#7d2a25']].forEach(([y, h, k]) => { c.fillStyle = k as string; c.fillRect(0, y as number, 128, h as number); });
+  for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(60,40,20,.10)' : 'rgba(255,250,235,.10)'; c.fillRect((i * 37) % 128, (i * 91) % 512, i % 3 ? 1 : 3, i % 3 ? 3 : 1); }
+  bands = new THREE.CanvasTexture(e); bands.colorSpace = THREE.SRGBColorSpace; bands.wrapS = bands.wrapT = THREE.RepeatWrapping; bands.repeat.set(1, 0.16); bands.anisotropy = 8; return bands;
+};
 const SPEECH = ['jawOpen', 'wide', 'pucker', 'lipsApart', 'press'];
 const v = () => new THREE.Vector3(), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -53,7 +61,7 @@ export class Person {
       const m = o as THREE.SkinnedMesh; if (!m.isMesh) return;
       if (m.morphTargetDictionary) this.faces.push(m);
       const mat = m.material as THREE.MeshStandardMaterial, colour = look?.[mat.name as keyof Look];
-      if (colour) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(colour); }
+      if (colour) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(colour === 'striped' ? '#ffffff' : colour); if (colour === 'striped') (m.material as THREE.MeshStandardMaterial).map = striped(); }
     });
     this.worldScale = this.bones.chest.getWorldScale(v()).y;
     this.leg = this.at.thighL.y - this.at.footL.y; this.size = this.at.armL.y / 1.42; this.hipY = this.bones.hips.position.y;
@@ -167,7 +175,7 @@ export class Person {
     const shape = this.clock && this.cues ? MOUTH[shapeAt(this.cues, this.clock() + 0.03)] : {};
     SPEECH.forEach(k => { const w = shape[k] || 0; this.mouth[k] = approach(this.mouth[k] || 0, w, 20, dt); set(k, this.mouth[k]); });
     if (time > this.blinkAt + 0.17) this.blinkAt = time + 1.8 + ((time * 7.13 + this.seed) % 1) * 3.4;
-    this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.6 : 1));
+    this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.8 : 1));
     set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + 0.13 + this.mouth.smile * 0.10)); set('browUp', this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1);
   }
   /** Where the hands meet, for something carried in front. */
