@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 /build-signin
 /build-film
+__pycache__/
