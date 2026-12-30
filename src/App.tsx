@@ -1,58 +1,41 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'react-hot-toast';
-import ReactGA from 'react-ga4';
-import ScrollDashboard from './components/ScrollDashboard';
-import ScrollPrayerPortal from './components/ScrollPrayerPortal';
-import BibleCharacterRoom from './components/BibleCharacterRoom';
-import HolyLandScene from './components/HolyLandScene';
-import ScrollComposer from './components/ScrollComposer';
-import ScrollSeal from './components/ScrollSeal';
-import MobileControlApp from './components/MobileControlApp';
-import GoLiveWithHeaven from './components/GoLiveWithHeaven';
-import SacredNavigation from './components/SacredNavigation';
+import { Guard, Notice } from './components/Guard';
+import { Layout } from './components/Layout';
+import { AuthProvider } from './lib/auth';
+import Home from './pages/Home';
 
-const queryClient = new QueryClient();
+const TabernaclePage = lazy(() => import('./pages/TabernaclePage'));
+const LessonPage = lazy(() => import('./pages/LessonPage'));
+const MemoryPage = lazy(() => import('./pages/MemoryPage'));
+const HolyLandScene = lazy(() => import('./components/HolyLandScene'));
+const SignIn = lazy(() => import('./pages/SignIn'));
+const ScrollDashboard = lazy(() => import('./components/ScrollDashboard'));
+const ScrollPrayerPortal = lazy(() => import('./components/ScrollPrayerPortal'));
+const BibleCharacterRoom = lazy(() => import('./components/BibleCharacterRoom'));
+const ScrollComposer = lazy(() => import('./components/ScrollComposer'));
+const ScrollSeal = lazy(() => import('./components/ScrollSeal'));
 
-// Initialize Google Analytics
-if (process.env.REACT_APP_ENABLE_ANALYTICS === 'true' && process.env.REACT_APP_GOOGLE_ANALYTICS_ID) {
-  ReactGA.initialize(process.env.REACT_APP_GOOGLE_ANALYTICS_ID);
-  ReactGA.send({ hitType: "pageview", page: window.location.pathname });
-}
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30000 } } });
+const Loading = () => <p className="page" role="status">Loading…</p>;
 
-function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <Router>
-        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-          <SacredNavigation />
-          <main className="pt-20">
-            <Routes>
-              <Route path="/" element={<ScrollDashboard />} />
-              <Route path="/prayer-portal" element={<ScrollPrayerPortal />} />
-              <Route path="/bible-characters" element={<BibleCharacterRoom />} />
-              <Route path="/holy-land" element={<HolyLandScene />} />
-              <Route path="/composer" element={<ScrollComposer />} />
-              <Route path="/seal" element={<ScrollSeal />} />
-              <Route path="/mobile-control" element={<MobileControlApp />} />
-              <Route path="/go-live" element={<GoLiveWithHeaven />} />
-            </Routes>
-          </main>
-          <Toaster 
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: '#1e293b',
-                color: '#f8fafc',
-                border: '1px solid #f2751f',
-              },
-            }}
-          />
-        </div>
-      </Router>
-    </QueryClientProvider>
-  );
-}
-
-export default App; 
+const App: React.FC = () => (
+  <QueryClientProvider client={client}><AuthProvider><BrowserRouter>
+    <Suspense fallback={<Loading />}><Routes><Route element={<Layout />}>
+      <Route index element={<Home />} />
+      <Route path="holy-land" element={<HolyLandScene />} />
+      <Route path="holy-land/tabernacle" element={<TabernaclePage />} />
+      <Route path="learn/tabernacle" element={<LessonPage />} />
+      <Route path="learn/memory" element={<MemoryPage />} />
+      <Route path="sign-in" element={<SignIn />} />
+      <Route path="dashboard" element={<Guard permission="view_prophecies"><ScrollDashboard /></Guard>} />
+      <Route path="prayer-portal" element={<Guard permission="join_prayer_sessions"><ScrollPrayerPortal /></Guard>} />
+      <Route path="bible-characters" element={<Guard permission="access_bible_characters"><BibleCharacterRoom /></Guard>} />
+      <Route path="composer" element={<Guard permission="create_scroll_compositions"><ScrollComposer /></Guard>} />
+      <Route path="seal" element={<Guard permission="manage_users"><ScrollSeal /></Guard>} />
+      <Route path="*" element={<Notice title="Page not found"><Link className="btn" to="/">Go to the start</Link></Notice>} />
+    </Route></Routes></Suspense>
+  </BrowserRouter></AuthProvider></QueryClientProvider>
+);
+export default App;

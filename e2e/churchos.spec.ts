@@ -1,0 +1,103 @@
+import { expect, Page, test } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+
+const emulator = path.join(path.dirname(require.resolve('iwer/package.json')), 'build/iwer.min.js');
+const ready = async (page: Page) => {
+  await page.goto('/holy-land/tabernacle');
+  await expect(page.locator('[data-status=ready]')).toBeVisible({ timeout: 90000 });
+};
+const where = (page: Page) => page.evaluate(() => (window as any).__churchos.position());
+
+test('direct links work and the security policy breaks nothing', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('pageerror', e => problems.push(e.message));
+  for (const url of ['/', '/holy-land', '/learn/tabernacle', '/learn/memory', '/dashboard', '/sign-in']) {
+    await page.goto(url);
+    await expect(page.locator('h1').first()).toBeVisible();
+  }
+  await ready(page);
+  expect(problems).toEqual([]);
+});
+
+test('visitor can walk the whole route, ask the guide, and is stopped by walls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page);
+  for (const name of ['The altar of burnt offering', 'The bronze basin', 'The lampstand', 'The table of the bread of the presence', 'The altar of incense', 'Beyond the veil: the ark']) {
+    await page.getByRole('button', { name: 'Next stop', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  }
+  expect((await where(page)).x).toBeCloseTo(-31, 1);
+  await page.getByRole('application').focus();
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(6000); await page.keyboard.up('ArrowUp');
+  expect((await where(page)).x).toBeGreaterThan(-40);
+  await page.getByRole('button', { name: 'Ask the guide' }).click();
+  await page.getByRole('button', { name: 'Who made all this?' }).click();
+  await expect(page.getByText('I have called by name Bezalel')).toBeVisible();
+});
+
+test('phone layout has no sideways scrolling and the menu opens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const url of ['/', '/learn/tabernacle', '/holy-land/tabernacle']) {
+    await page.goto(url); await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await expect(page.getByRole('link', { name: 'Memorise' })).toBeVisible();
+});
+
+test('memory review is remembered after a reload', async ({ page }) => {
+  await page.goto('/learn/memory');
+  for (const b of ['Hide some of it', 'Hide all of it', 'Check', 'Word for word']) await page.getByRole('button', { name: b }).click();
+  await page.reload();
+  await expect(page.getByText('Tomorrow')).toBeVisible();
+});
+
+// EMULATED headset (Meta's IWER). This proves the code path, not any real device.
+test('VR session starts, a controller moves the visitor, and it ends cleanly', async ({ page }) => {
+  await page.addInitScript({ content: `${fs.readFileSync(emulator, 'utf8')};window.__xr=new IWER.XRDevice(IWER.metaQuest3);window.__xr.installRuntime({forceInstall:true});` });
+  await ready(page);
+  await page.getByRole('button', { name: 'Enter VR' }).click();
+  await page.waitForTimeout(3000);
+  const before = await where(page);
+  await page.evaluate(async () => {
+    const c = (window as any).__xr.controllers.right;
+    c.position.set(0.2, 1.4, -0.2); c.quaternion.set(-0.2164, 0, 0, 0.9763);
+    await new Promise(r => setTimeout(r, 1500)); c.updateButtonValue('trigger', 1);
+    await new Promise(r => setTimeout(r, 1500)); c.updateButtonValue('trigger', 0);
+  });
+  await page.waitForTimeout(2000);
+  const after = await where(page);
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
+  await page.evaluate(() => (window as any).__xr.activeSession.end());
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('button', { name: 'Next stop', exact: true })).toBeEnabled();
+});
+
+test('AR session starts, hides the desert, and gives it back when it ends', async ({ page }) => {
+  await page.addInitScript({ content: `${fs.readFileSync(emulator, 'utf8')};window.__xr=new IWER.XRDevice(IWER.metaQuest3);window.__xr.installRuntime({forceInstall:true});` });
+  await ready(page);
+  await page.getByRole('button', { name: 'Place on a table (AR)' }).click();
+  await expect(page.getByText('Move your phone slowly')).toBeVisible();
+  await page.waitForTimeout(2000);
+  // Nothing is drawn until a surface is chosen
+  expect((await page.evaluate(() => (window as any).__churchos.stats())).triangles).toBeLessThan(5000);
+  await page.evaluate(() => (window as any).__xr.activeSession.end());
+  await expect(page.getByText('Move your phone slowly')).toBeHidden();
+  await page.waitForTimeout(3000);
+  expect((await page.evaluate(() => (window as any).__churchos.stats())).triangles).toBeGreaterThan(20000);
+});
+
+test('the iPhone AR model is a valid USDZ package', async ({ page }) => {
+  await ready(page);
+  const head = await page.evaluate(async () => {
+    const blob: Blob = await (window as any).__churchos.exportForPhone();
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const names = new TextDecoder('latin1').decode(bytes);
+    return { size: bytes.length, magic: names.slice(0, 2), model: names.includes('model.usda'), meshes: (names.match(/def Xform/g) || []).length };
+  });
+  expect(head.magic).toBe('PK'); expect(head.model).toBe(true); expect(head.meshes).toBeGreaterThan(60);
+  expect(head.size).toBeLessThan(25e6);
+  console.log('USDZ', head);
+});
