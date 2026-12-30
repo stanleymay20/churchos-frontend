@@ -19,3 +19,4 @@
 - Voices need Kokoro and Rhubarb (see `tools/voice/record_guide.py`), and people need Blender (`tools/character`). Neither is kept in the repository. If they are missing, fetch them from their GitHub releases or work on something else.
 - The shell reaches GitHub, npm and PyPI only. Use web search for research.
 - Film making is slow: about one second for each frame.
+- Films are made with `tools/capture/record.js`. An uncut playthrough was recorded from commit 0966f668.

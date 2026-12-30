@@ -20,7 +20,8 @@ const script = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/data/s
   let frame = 0; const cuts = [], lines = [];
   for (const [k, s] of plan.shots.entries()) {
     if (s.until) { const now = (await p.evaluate(() => window.__story.state())).now; await sim(Math.max(0, s.until - now)); }
-    if (s.run) await p.evaluate(s.run); if (s.press) await p.getByRole('button', { name: s.press }).first().evaluate(x => x.click()); if (s.wait) await sim(s.wait); if (s.then) await p.evaluate(s.then);
+    await p.evaluate(() => { window.__story.camera(null); window.__story.sim(0.05); }); // the visitor looks with their own eyes again between shots
+    if (s.run) await p.evaluate(s.run); if (s.press) await p.getByRole('button', { name: s.press, includeHidden: true }).first().evaluate(x => x.click()); if (s.wait) await sim(s.wait); if (s.then) await p.evaluate(s.then);
     const first = frame, n = Math.round(s.seconds * FPS); let spoken = null; cuts.push({ from: first / FPS, seconds: s.seconds, short: s.short || 0 });
     for (let i = 0; i < n; i++) {
       const u = i / Math.max(1, n - 1);
