@@ -14,7 +14,7 @@ test('any order works: the store first, or the craftswoman first', () => {
 test('they remember: no second welcome, but they notice you coming back', () => { const m = fresh(); greet(m, 'weaver', { behind: false, awayFor: 0 }); expect(greet(m, 'weaver', { behind: false, awayFor: 3 })).toBeNull(); expect(greet(m, 'weaver', { behind: false, awayFor: 40 })).toBe('w_back'); });
 test('an offering is refused every time, whatever was explained first, and no intention is assumed', () => {
   (['weaver', 'smith'] as const).forEach(who => (['blue', 'purple', 'scarlet'] as const).forEach(id => { const m = fresh(); note(m, 'explain'); for (let i = 0; i < 5; i++) offer(m, who, id).forEach(l => expect(['decline', 'decline2', 'still', 's_no']).toContain(l)); }));
-  const m = fresh(); offer(m, 'weaver', 'scarlet'); expect(offer(m, 'weaver', 'scarlet')).toEqual(['still']); expect(lines.some(l => l.id === 'gift' || /gift from you/i.test(l.text))).toBe(false);
+  const m = fresh(); offer(m, 'weaver', 'scarlet'); expect(offer(m, 'weaver', 'scarlet')).toEqual(['still', 'decline2']); note(m, 'explain'); expect(offer(m, 'weaver', 'scarlet')).toEqual(['still']); expect(lines.some(l => l.id === 'gift' || /gift from you/i.test(l.text))).toBe(false);
 });
 test('the guide never says the invented woman made the gate, or how long the work took', () => { expect(line('look').text).toBe('Do you recognise the colours from the workshop? Look at the gate.'); lines.forEach(l => expect(l.text).not.toMatch(/\bher thread\b|months later|some months/i)); });
 test('typed questions find the written answer, or an honest "I do not know"', () => {

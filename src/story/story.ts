@@ -30,7 +30,7 @@ export const offer = (m: Memory, who: Who, thing: string): string[] => {
   if (who === 'weaver' && thread) {
     m.declined += 1;
     if (m.declined === 1) return m.seenStore ? ['decline'] : ['decline', 'decline2'];
-    return ['still']; // asking again never changes the answer (Exodus 36:6)
+    return heard(m, 'explain') || m.seenStore ? ['still'] : ['still', 'decline2']; // if she was cut off, she still shows them why; asking again never changes the answer (Exodus 36:6)
   }
   if (who === 'guide' && thread) return [heard(m, 'intro') && !m.seenStore ? 'store' : 'explain'];
   if (who === 'smith' && thing === 'wood') return ['s_thanks'];
