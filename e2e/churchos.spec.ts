@@ -132,7 +132,16 @@ test('when 3D cannot start, every stop is still readable', async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await page.goto('/holy-land/tabernacle');
   await expect(page.getByRole('heading', { name: 'The 3D scene could not open here' })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText('3D graphics turned off')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Beyond the veil: the ark' })).toBeVisible();
+});
+
+test('the guide is there, whether or not the host unzips his file', async ({ page }) => {
+  const missing: string[] = []; page.on('console', m => { if (m.text().includes('guide could not')) missing.push(m.text()); });
+  await ready(page);
+  const file = require('zlib').gunzipSync(fs.readFileSync(path.join(__dirname, '../build/models/guide.glb.gz')));
+  await page.route('**/guide.glb.gz', r => r.fulfill({ body: file, contentType: 'application/octet-stream' }));
+  await ready(page); expect(missing).toEqual([]);
 });
 
 // Automated rules catch only part of accessibility. They do not replace testing with people.

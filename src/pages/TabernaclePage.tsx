@@ -30,6 +30,7 @@ const TabernaclePage: React.FC = () => {
   const engine = useRef<Engine | null>(null), step = useRef<(by: number) => void>(() => undefined), say = useRef<() => void>(() => undefined);
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [why, setWhy] = useState('');
   const [support, setSupport] = useState({ vr: false, ar: false });
   const [session, setSession] = useState<'none' | 'vr' | 'ar'>('none');
   const [tab, setTab] = useState<Tab>('read');
@@ -58,7 +59,10 @@ const TabernaclePage: React.FC = () => {
       });
       if (!live) { made.dispose(); return; }
       engine.current = made; window.__churchos = made; setStatus('ready');
-    }).catch(() => { if (live) setStatus('failed'); });
+    }).catch(e => {
+      if (!live) return;
+      setWhy(e instanceof Error && e.message === 'no-graphics' ? 'This browser has 3D graphics turned off or does not support them.' : 'Part of the scene did not download. Check your connection and reload the page.'); setStatus('failed');
+    });
     navigator.xr?.isSessionSupported('immersive-vr').then(vr => live && setSupport(s => ({ ...s, vr }))).catch(() => undefined);
     navigator.xr?.isSessionSupported('immersive-ar').then(ar => live && setSupport(s => ({ ...s, ar }))).catch(() => undefined);
     return () => { live = false; engine.current?.dispose(); engine.current = null; delete window.__churchos; };
@@ -135,7 +139,7 @@ const TabernaclePage: React.FC = () => {
   );
 
   if (status === 'failed') return (
-    <div className="page"><h1 className="text-2xl">The 3D scene could not open here</h1><p className="mt-2">Every stop and passage is below, and in <Link className="underline" to="/learn/tabernacle">the lesson</Link>.</p>
+    <div className="page"><h1 className="text-2xl">The 3D scene could not open here</h1><p className="mt-2">{why} Every stop and passage is below, and in <Link className="underline" to="/learn/tabernacle">the lesson</Link>.</p>
       {lesson.stations.map(s => <section key={s.id} className="mt-8 max-w-3xl"><h2 className="text-xl">{s.name}</h2><p className="mt-1">{s.summary}</p>{s.passages.map(p => <Scripture key={p} reference={p} />)}</section>)}</div>
   );
   const ready = status === 'ready';

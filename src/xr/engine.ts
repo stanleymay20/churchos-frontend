@@ -23,6 +23,9 @@ interface Options {
 }
 
 export const createEngine = async (host: HTMLElement, options: Options): Promise<Engine> => {
+  const probe = document.createElement('canvas').getContext('webgl2');
+  if (!probe) throw new Error('no-graphics');
+  probe.getExtension('WEBGL_lose_context')?.loseContext();
   const { textures, heights } = await loadEnvironment();
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: !coarse, alpha: true, powerPreference: 'high-performance' });
@@ -118,7 +121,7 @@ export const createEngine = async (host: HTMLElement, options: Options): Promise
     glide = { from: rig.position.clone(), to, yaw: [yaw, toYaw], pitch: [pitch, toPitch], t: 0, done };
   };
 
-  const guide = await loadGuide(textures).catch(() => null);
+  const guide = await loadGuide(textures).catch(e => { console.warn('The guide could not be loaded', e); return null; });
   const guideHome = new THREE.Vector3(44 * CUBIT, 0, -4.5 * CUBIT);
   if (guide) { guide.object.position.copy(guideHome); guide.object.rotation.y = Math.PI / 2; scene.add(guide.object); }
   // He waits near whichever stop you are at, so there is always someone to ask

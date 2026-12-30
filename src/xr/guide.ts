@@ -26,8 +26,10 @@ const SPEECH = ['jawOpen', 'wide', 'pucker', 'lipsApart', 'press'];
 export const loadGuide = async (t: Textures): Promise<Guide> => {
   // Zipped, and unpacked by the browser itself, so the site needs no WebAssembly permission in its security policy.
   const file = await fetch(`${process.env.PUBLIC_URL || ''}/models/guide.glb.gz`);
-  if (!file.ok || !file.body) throw new Error('guide');
-  const data = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if (!file.ok) throw new Error('guide');
+  let data = await file.arrayBuffer();
+  // Some hosts unzip it on the way, so look at the first bytes rather than assume
+  if (new Uint8Array(data)[0] === 0x1f) data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const { scene } = await new GLTFLoader().parseAsync(data, '');
   const object = new THREE.Group(); object.add(scene);
   const faces: THREE.Mesh[] = [], bones: Record<string, THREE.Object3D> = {}, rest: Record<string, THREE.Quaternion> = {};
