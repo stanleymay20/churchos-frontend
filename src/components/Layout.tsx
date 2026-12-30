@@ -4,7 +4,7 @@ import { Menu, ScrollText, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { signInConfigured } from '../lib/config';
 
-const PUBLIC = [['/holy-land', 'Holy Land'], ['/learn/tabernacle', 'Lesson'], ['/learn/memory', 'Memorise']];
+const PUBLIC = [['/bible', 'The Bible'], ['/holy-land', 'Holy Land'], ['/learn/tabernacle', 'Lesson'], ['/learn/review', 'Review'], ['/learn/memory', 'Memorise']];
 const MINISTRY: [string, string, string][] = [
   ['/dashboard', 'Dashboard', 'view_prophecies'], ['/prayer-portal', 'Prayer', 'join_prayer_sessions'],
   ['/bible-characters', 'Characters', 'access_bible_characters'],

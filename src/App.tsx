@@ -8,6 +8,9 @@ import Home from './pages/Home';
 
 const TabernaclePage = lazy(() => import('./pages/TabernaclePage'));
 const LessonPage = lazy(() => import('./pages/LessonPage'));
+const StudyPage = lazy(() => import('./pages/StudyPage'));
+const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const BiblePath = lazy(() => import('./pages/BiblePath'));
 const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 const HolyLandScene = lazy(() => import('./components/HolyLandScene'));
 const SignIn = lazy(() => import('./pages/SignIn'));
@@ -27,6 +30,9 @@ const App: React.FC = () => (
       <Route path="holy-land" element={<HolyLandScene />} />
       <Route path="holy-land/tabernacle" element={<TabernaclePage />} />
       <Route path="learn/tabernacle" element={<LessonPage />} />
+      <Route path="learn/tabernacle/:id" element={<StudyPage />} />
+      <Route path="learn/review" element={<ReviewPage />} />
+      <Route path="bible" element={<BiblePath />} />
       <Route path="learn/memory" element={<MemoryPage />} />
       <Route path="sign-in" element={<SignIn />} />
       <Route path="dashboard" element={<Guard permission="view_prophecies"><ScrollDashboard /></Guard>} />
