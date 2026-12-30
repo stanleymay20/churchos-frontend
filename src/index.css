@@ -7,8 +7,8 @@
   body { @apply bg-ink text-linen font-body antialiased; min-height: 100vh; }
   h1, h2, h3 { @apply font-scroll text-balance; }
   :focus-visible { outline: 3px solid #ffb866; outline-offset: 2px; border-radius: 4px; }
-  /* Netlify adds a toolbar to previews, which the security policy leaves blank and in the way. The app uses no frames. */
-  body iframe { display: none !important; }
+  /* Netlify adds a toolbar to previews, which the security policy leaves blank and in the way. Everything of ours is inside #root. */
+  body > :not(#root) { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
