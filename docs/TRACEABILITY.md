@@ -28,7 +28,7 @@
 | Shared-device privacy | `private.ts`, `StudyPrivacy.tsx` | Unit and browser tests | Real |
 | Assessment that adapts, spaced review | `review.ts`, `memory.ts` | Unit and browser tests | Real; learning effect **none** |
 | Private reflection | Prompts only | - | **Not built**: no saved journal |
-| Genesis to Revelation registry | `data/registry.ts` | 1 of 21 places open | Real |
+| Genesis to Revelation registry | `data/registry.ts` | See the generated dashboard for counts | Real |
 | No false claims by AI or about Jesus | `routers/characters.py`, guide file | Backend prompt test; the guide has fixed answers | Real; live AI not evaluated |
 | Sign-in, roles, private prayers | `lib/auth.tsx`, backend `auth.py` | `e2e-signin` | Real server and database; Google's service emulated |
 | Start, migrate, roll back on PostgreSQL | backend `migrations/` | CI | Real |
@@ -42,7 +42,7 @@ Counts, not percentages, because nobody could check a percentage.
 |---|---|---|
 | Historical recovery | Every repository, Drive and Gmail searched; 6 concepts traced | 2025 ChatGPT chats; 10 names still unverified |
 | Engineering | Front and back end build, run and pass tests | Backend deployed |
-| Biblical education | 1 episode, 1 lesson and 5 studies at 4 levels, 317 verses held | Review by a theologian |
+| Biblical education | 1 episode, 1 lesson and 5 studies at 4 levels | Review by a theologian |
 | Historical evidence | 8 objects with sources, shown in the scene; developer review written | Review by an archaeologist; the tabernacle's furnishings |
 | Spiritual formation | Memory, meditation prompts, practice steps | Saved reflection, pathways, any trial with people |
 | Interface | One design in scene, lesson, phone and projector | Testing with users |

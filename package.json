@@ -26,6 +26,7 @@
     "format": "prettier --write src/**/*.{ts,tsx,js,jsx,json,css,md}",
     "type-check": "tsc --noEmit",
     "scripture": "node scripts/extract-scripture.js",
+    "status": "node scripts/status.js",
     "test:e2e": "playwright test",
     "build:signin": "BUILD_PATH=build-signin INLINE_RUNTIME_CHUNK=false REACT_APP_API_URL=http://127.0.0.1:8000 REACT_APP_FIREBASE_API_KEY=demo REACT_APP_FIREBASE_AUTH_DOMAIN=localhost REACT_APP_FIREBASE_PROJECT_ID=demo-churchos REACT_APP_FIREBASE_APP_ID=demo REACT_APP_FIREBASE_AUTH_EMULATOR=http://127.0.0.1:9099 react-scripts build",
     "test:signin": "playwright test -c playwright.signin.config.ts"

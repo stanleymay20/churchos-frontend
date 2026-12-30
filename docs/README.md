@@ -2,6 +2,8 @@
 
 | Topic | File |
 |---|---|
+| **Where things stand** | [PRODUCTION_DASHBOARD](PRODUCTION_DASHBOARD.md), [SESSION_HANDOVER](SESSION_HANDOVER.md), [BACKLOG](BACKLOG.md), [FOUNDER_DECISIONS](FOUNDER_DECISIONS.md) |
+| Decisions and consequences | [CONSEQUENCES](CONSEQUENCES.md) |
 | What was wrong, and what was recovered | [RECOVERY_REPORT](RECOVERY_REPORT.md), [HISTORICAL_RECOVERY_REGISTER](HISTORICAL_RECOVERY_REGISTER.md) |
 | Requirement to code to test, and progress by area | [TRACEABILITY](TRACEABILITY.md) |
 | ScrollCoin, FlamePulse, Scroll Identity, ScrollCourt, WitnessVault, EXOUSIA | [CONCEPT_REDESIGN](CONCEPT_REDESIGN.md) |

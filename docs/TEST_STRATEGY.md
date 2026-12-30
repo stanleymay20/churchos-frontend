@@ -2,9 +2,9 @@
 
 | Layer | Command | Needs | In CI |
 |---|---|---|---|
-| Types and unit tests (46) | `npm test` | Nothing | Yes |
-| Scripture matches its source (317 verses) | `npm run scripture -- --check` | Nothing | Yes |
-| Browser tests (24): the episode from start to finish by three routes, two still minutes, evidence cards, repeated offerings, the goat and the fire, missing files, route, walls, phone, presentation, review, VR, AR, iPhone file, no-3D fallback, accessibility | `npm run test:e2e` | A build | Yes |
+| Types and unit tests (see the dashboard) | `npm test` | Nothing | Yes |
+| Scripture matches its source  | `npm run scripture -- --check` | Nothing | Yes |
+| Browser tests: the episode from start to finish by three routes, two still minutes, evidence cards, repeated offerings, the goat and the fire, missing files, route, walls, phone, presentation, review, VR, AR, iPhone file, no-3D fallback, accessibility | `npm run test:e2e` | A build | Yes |
 | **Real sign-in** (1 long test) | `npm run build:signin && npm run test:signin` | Backend, PostgreSQL, sign-in emulator | **No**, run by hand |
 | Backend (17) | `pytest` | Nothing | Yes |
 | Backend start, migrate, roll back | CI job | PostgreSQL 16 | Yes |
