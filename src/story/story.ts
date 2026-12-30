@@ -42,7 +42,7 @@ const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, '');
 /** Finds the written answer closest to a typed question. When nothing fits, the person says he does not know. */
 export const answer = (m: Memory, who: Who, question: string): string => {
   const words = question.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).map(stem);
-  const exact = lines.find(l => l.question && l.question.toLowerCase().replace(/[^a-z ]/g, '') === question.toLowerCase().replace(/[^a-z ]/g, '').trim() && (l.who === who || l.who === 'guide')); if (exact) return exact.id;
+  const same = (l: Line) => (l.question || '').toLowerCase().replace(/[^a-z ]/g, '') === question.toLowerCase().replace(/[^a-z ]/g, '').trim(), asked = lines.filter(l => l.question && same(l)), exact = asked.find(l => l.who === who) || asked.find(l => l.who === 'guide' && who !== 'weaver'); if (exact) return exact.id;
   const scored = lines.filter(l => l.question && (l.who === who || l.who === 'guide')).map(l => {
     const bag = new Set((l.words || '').split(' ').map(stem)); return { id: l.id, n: words.filter(w => bag.has(w)).length + (l.who === who ? 0.25 : 0) };
   }).sort((a, b) => b.n - a.n);

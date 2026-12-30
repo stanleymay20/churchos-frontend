@@ -1,7 +1,7 @@
 # Biblical universe, Genesis to Revelation
 
-`src/data/registry.ts` is the list, shown to visitors at `/bible`. It has nine periods and 21 places. **One is open**: the
-Tabernacle. The others are plans and say so.
+`src/data/registry.ts` is the list, shown to visitors at `/bible`. It has nine periods and 22 places. **Two are open**: Episode One
+and the Tabernacle. The others are plans and say so.
 
 Each entry holds its passage, its state, how far the setting rests on evidence (measured in the text, known place,
 debated place, not locatable, or vision) and what must be settled before building.

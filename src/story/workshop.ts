@@ -20,7 +20,7 @@ export const buildWorkshop = (t: Textures, kit: ReturnType<typeof makeKit>, tent
   const pale = new THREE.MeshStandardMaterial({ color: '#b98d5c', roughness: 0.85, normalMap: tiled(t.rockNormal, 0.4, 3), normalScale: new THREE.Vector2(0.35, 0.35), map: tiled(t.sandColor, 0.3, 2) });
   const cordStuff = new THREE.MeshStandardMaterial({ color: '#a98a5c', roughness: 1, normalMap: tiled(t.goatNormal, 14, 1), normalScale: new THREE.Vector2(1.4, 1.4) });
   const wicker = new THREE.MeshStandardMaterial({ color: '#9c7440', roughness: 1, normalMap: tiled(t.goatNormal, 7, 3), normalScale: new THREE.Vector2(1.6, 1.6), side: THREE.DoubleSide });
-  const linen = new THREE.MeshStandardMaterial({ map: tiled(t.linenColor, 3, 3), normalMap: tiled(t.linenNormal, 3, 3), roughness: 0.95, side: THREE.DoubleSide }), goat = new THREE.MeshStandardMaterial({ map: tiled(t.goatColor, 2, 2), normalMap: tiled(t.goatNormal, 2, 2), roughness: 1, side: THREE.DoubleSide });
+  const linen = new THREE.MeshStandardMaterial({ map: tiled(t.linenColor, 3, 3), normalMap: tiled(t.linenNormal, 3, 3), roughness: 0.95, side: THREE.DoubleSide }), goat = new THREE.MeshStandardMaterial({ map: tiled(t.goatColor, 6, 12), normalMap: tiled(t.goatNormal, 6, 12), roughness: 1, side: THREE.DoubleSide });
   let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
   /** A twist of thread: loops gathered and folded, not a smooth ring. */
@@ -38,14 +38,15 @@ export const buildWorkshop = (t: Textures, kit: ReturnType<typeof makeKit>, tent
   posts.forEach(([x, z, h]) => poles.push(at(new THREE.CylinderGeometry(0.045, 0.06, h, 9), x, h / 2, z))); merged(group, poles, wood);
   const roof = new THREE.PlaneGeometry(9.8, 8, 46, 34), rp = roof.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), a = Math.abs(((x + 4.6) % 4.6) / 4.6 - 0.5) * 2, b = Math.abs(y) / 3.65; rp.setXYZ(i, x, 2.72 - Math.abs(x) * 0.07 - (1 - Math.min(1, a) ** 2) * (0.10 + 0.24 * Math.min(1, b)) - Math.max(0, b - 0.98) * 3.4, y); }
-  roof.computeVertexNormals(); const cloth = fabric(t.goatColor, t.goatNormal, 5, 4, 0.0, '#ffe9cf'); cloth.onBeforeCompile = shader => { shader.uniforms.clock = breeze; shader.vertexShader = `uniform float clock;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+  roof.computeVertexNormals(); const cloth = fabric(t.goatColor, t.goatNormal, 16, 13, 0.0, '#ffe9cf'); cloth.onBeforeCompile = shader => { shader.uniforms.clock = breeze; shader.vertexShader = `uniform float clock;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
         float edge = smoothstep(1.5, 4.1, abs(position.z)); float gust = .5 + .5 * sin(clock * .41 + position.x * .2);
         transformed.y += (.03 + .10 * edge) * gust * (sin(clock * 1.7 + position.x * 1.1 + position.z * .7) + .4 * sin(clock * 3.9 + position.x * 2.7)) - .03;`); }; cloth.customProgramCacheKey = () => 'awning';
-  cloth.emissive.set('#8a6240'); cloth.emissiveIntensity = 0.55; cloth.emissiveMap = cloth.map; // sun coming through the weave
+  cloth.emissive.set('#8a6240'); cloth.emissiveIntensity = 0.8; cloth.emissiveMap = cloth.map; // sun coming through the weave
   add(group, roof, cloth);
   const ropes: THREE.BufferGeometry[] = [], pegs: THREE.BufferGeometry[] = [];
   posts.forEach(([x, z, h]) => { const s = Math.sign(z), a = new THREE.Vector3(x, h, z), b = new THREE.Vector3(x * 1.12, 0, z + s * 2.0); ropes.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.011, 5)); pegs.push(at(new THREE.CylinderGeometry(0.02, 0.012, 0.22, 5), b.x, 0.06, b.z)); }); merged(group, ropes, cordStuff); merged(group, pegs, wood);
 
+  const shade = new THREE.PointLight('#ffdcb4', 5.5, 7.5, 1.5); shade.position.set(3.0, 1.9, 2.4); group.add(shade); // sand throws light back up under the awning
   // Bench, with the marks of work on it
   const B = BENCH; add(group, block(2.5, 0.07, 0.95, 0.012), pale, B.x, B.top - 0.035, B.z); merged(group, [-1, 1].flatMap(a => [-1, 1].map(b => at(block(0.09, B.top - 0.07, 0.09, 0.01), B.x + a * 1.1, (B.top - 0.07) / 2, B.z + b * 0.36))), wood); add(group, block(2.2, 0.06, 0.06, 0.01), wood, B.x, 0.25, B.z);
   // Upright loom with a half-made curtain

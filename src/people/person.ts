@@ -168,7 +168,7 @@ export class Person {
     SPEECH.forEach(k => { const w = shape[k] || 0; this.mouth[k] = approach(this.mouth[k] || 0, w, 20, dt); set(k, this.mouth[k]); });
     if (time > this.blinkAt + 0.17) this.blinkAt = time + 1.8 + ((time * 7.13 + this.seed) % 1) * 3.4;
     this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.6 : 1));
-    set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + this.mouth.smile * 0.10)); set('browUp', this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1);
+    set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + 0.13 + this.mouth.smile * 0.10)); set('browUp', this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1);
   }
   /** Where the hands meet, for something carried in front. */
   between(out = v()) { return this.bones.handL.getWorldPosition(out).add(this.bones.handR.getWorldPosition(W1)).multiplyScalar(0.5); }

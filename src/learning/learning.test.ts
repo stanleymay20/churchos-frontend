@@ -38,8 +38,8 @@ test('spaced repetition', () => {
   expect(c.step).toBe(INTERVAL_DAYS.length - 1);
 });
 test('damaged storage starts fresh and valid storage comes back', () => {
-  localStorage.setItem('churchos.memory.v1', '{bad'); expect(load(['a'])[0].step).toBe(0);
-  localStorage.setItem('churchos.memory.v1', '[{"reference":"a","step":99,"due":1}]'); expect(load(['a'])[0].step).toBe(0);
+  sessionStorage.setItem('churchos.study.guest.memory', '{bad'); expect(load(['a'])[0].step).toBe(0);
+  sessionStorage.setItem('churchos.study.guest.memory', '[{"reference":"a","step":99,"due":1}]'); expect(load(['a'])[0].step).toBe(0);
   save([{ reference: 'a', step: 2, due: 9 }]); expect(load(['a'])[0]).toEqual({ reference: 'a', step: 2, due: 9 });
   expect(firstLetters('Don’t be afraid.')).toBe('D____ b_ a_____.');
 });
@@ -57,5 +57,5 @@ test('review puts missed questions first and leaves known ones until they are du
   p = answered(p, qs[0].id, true, 0); p = answered(p, qs[2].id, false, 0); p = answered(p, qs[3].id, false, 0); p = answered(p, qs[3].id, false, 0);
   expect(choose(qs, p, 10, 5).map(q => q.id)).toEqual([qs[3].id, qs[2].id, qs[1].id]);
   expect(choose(qs, p, DAY + 1, 5).map(q => q.id)).toContain(qs[0].id);
-  localStorage.setItem('churchos.review.v1', '{"x":{"step":999,"due":1,"missed":0},"y":null}'); expect(loadProgress()).toEqual({});
+  sessionStorage.setItem('churchos.study.guest.review', '{"x":{"step":999,"due":1,"missed":0},"y":null}'); expect(loadProgress()).toEqual({});
 });

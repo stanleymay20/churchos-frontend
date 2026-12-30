@@ -9,6 +9,11 @@
 | Medium | The public request form had no limit | 5 an hour per visitor; other limits on activation, chat and the API | Test |
 | Medium | Someone who signed in before confirming their email could never use an invitation | The email is picked up once confirmed | Test |
 
+| Medium | Study and memory progress stayed in the browser for whoever came next | Everyone starts as a guest, and a guest's progress goes with the tab. Keeping it needs a name, and opens only when that name is chosen | Test |
+| Low | Progress saved by the earlier version has no name on it | Never shown. It can only be deleted | Test |
+
+A name kept on a device is not a password. Anyone using that browser can open it, so the page says to close it on a shared device.
+
 ## Still open
 
 | Risk | Needed |
@@ -23,4 +28,4 @@
 ## Data today
 
 There is no server on staging, so no personal data is collected. Memory cards and review answers stay in the visitor's
-browser. No analytics. No confidential pastoral information goes to an AI provider: character chat is off.
+browser. What someone writes to reflect or pray is never saved or sent. No analytics. No confidential pastoral information goes to an AI provider: character chat is off.

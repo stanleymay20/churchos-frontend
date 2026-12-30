@@ -13,6 +13,22 @@ One scene runs in the browser, in a headset and in phone AR. There is no app to 
 | Interface | `src/pages/TabernaclePage.tsx` | Floor plan, study panel, presentation mode |
 | Teaching | `src/learning/` | Lesson, studies, review. Works without the scene |
 
+## Episode One
+
+| Part | File |
+|---|---|
+| The world, routines, meetings, objects, VR and AR | `src/story/engine.ts` |
+| Workshop at Sinai | `src/story/workshop.ts` |
+| Story rules, tested without 3D | `src/story/story.ts` |
+| Who holds what, so nothing is in two places | `src/story/things.ts` |
+| Script, voices, mouth timing | `src/data/story.*.json`, `public/audio/morning` |
+| Screen | `src/pages/MorningPage.tsx`. No panel is open unless asked for |
+
+To make another episode: a script file, a place, routines for its people, and rules. The people, walking, speech, objects and sound are shared.
+
+A live AI could later choose among written answers, or draft one that code checks for citations, by replacing `answer()` in `story.ts`. It is
+off, and stays off until the steps in CHARACTER_ENGINE_SPEC are done.
+
 ## Choices
 
 - **Teaching never depends on 3D.** If the scene cannot start, every stop and passage appears as a page.

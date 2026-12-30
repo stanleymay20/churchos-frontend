@@ -45,7 +45,8 @@
    "eyes/l-eye-scale-incr": 0.1,
    "eyes/r-eye-scale-incr": 0.1,
    "forehead/forehead-scale-vert-incr": 0.15
-  }
+  },
+  "hem": 0.17
  },
  "weaver": {
   "sex": "female",
@@ -85,7 +86,8 @@
    "eyes/l-eye-scale-incr": 0.25,
    "eyes/r-eye-scale-incr": 0.25,
    "mouth/mouth-lowerlip-volume-incr": 0.2
-  }
+  },
+  "hem": 0.12
  },
  "smith": {
   "sex": "male",
@@ -123,7 +125,8 @@
    "cheek/r-cheek-bones-incr": 0.3,
    "chin/chin-width-incr": 0.4,
    "head/head-square": 0.3
-  }
+  },
+  "hem": 0.24
  },
  "child": {
   "sex": "male",

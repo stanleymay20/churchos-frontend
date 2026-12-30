@@ -56,6 +56,24 @@ Claude conversations were searched and hold nothing about ChurchOS before this d
 - **Original Firebase project: no evidence it ever existed.** The July 2025 website never loaded Firebase, its settings were
   placeholders, and no project email was found. The owner can confirm by signing in to the Firebase console.
 
+## Whose idea was it?
+
+Dates and wording alone do not show who proposed something. Each item is placed by the evidence actually read.
+
+| Origin | What it covers | Evidence |
+|---|---|---|
+| **Founder's own words, 2025** | Walk the Bible from Genesis to Revelation in AR and VR; characters who speak; EXOUSIA, ScrollCourt, WitnessVault, FlamePulse, Scroll Identity; translation; WebXR and Unity | S1, the part of the prompt Stanley wrote |
+| **In 2025 code, author not known** | ScrollCoin earned by prayer time and "prophetic impact"; "Prophet Sarah"; invented giving totals and viewers; the "You are Jesus" prompt; role names | S2, S3. Code was committed from Stanley's account. Whether he or a coding assistant proposed each item is not recorded |
+| **Assistant's reply, not a requirement** | The evaluation, scores and suggestions that answer the prompt | S1, the reply |
+| **Reported second-hand** | Genesis LIVE, ScrollWalk, ScrollAR, ScrollPossess, ScrollEncounter, ScrollTabernacle, ScrollAutoCharacterForge, LambMemoryCore, SpiritHoverEngine, Super GUI | S6 says Stanley and ChatGPT discussed them. It does not say who proposed which |
+| **Founder decisions, 30 Dec 2026** | Jesus may be shown within Scripture's account; no concept discarded; free staging only; the Tabernacle sets the standard; people who walk, work and remember; Episode One | Written by Stanley, or adopted by him in his own message |
+| **Assistant proposals adopted by the founder, 30 Dec 2026** | The detailed directives and the Episode One outline prepared with ChatGPT | Stanley sent them as his instruction |
+| **Claude's proposals, awaiting a decision** | Everything in CONCEPT_REDESIGN; the helper's and craftswoman's exact words, apart from the lines Stanley supplied; the smith and the older woman; study levels' activities | This repository |
+
+**Still missing.** On 30 December Stanley referred to newly recovered chat evidence and an independent review. Neither arrived as a file,
+and neither is on GitHub, in Drive or in past Claude chats. The findings named in his later directive (section 18 and 20) were used instead. When the files arrive, the
+second-hand row above should be split line by line.
+
 ## Reusable find
 
 `Bible-ARVR-App` has an unmerged branch, `claude/analyze-test-coverage-Ltjjd`, with 70 characters, 43 events and

@@ -31,7 +31,7 @@ d=smin(d,cone([0,cy+.03,shz],[0,cy+.02,shz+.075*K],.078,.062),.03)            # 
 vol=d.reshape(X.shape); vol[P.reshape(X.shape+(3,))[...,2]<.075]=1
 vs,fs,_,_=marching_cubes(vol,0,spacing=(res,)*3); vs=vs+lo
 # open the hem, neck and cuffs
-c=vs[fs].mean(1); keep=(c[:,2]>.083)&~((c[:,2]>shz+.052)&(np.abs(c[:,0])<.09))
+c=vs[fs].mean(1); keep=(c[:,2]>SPEC.get('hem',.083)+.012*np.sin(np.arctan2(c[:,0],c[:,1])*5))&~((c[:,2]>shz+.052)&(np.abs(c[:,0])<.09))
 for s in ('L','R'):
     w,e=J[f'wrist.{s}'],J[f'lowerarm01.{s}']; dr=(w-e)/np.linalg.norm(w-e); near=np.linalg.norm(c-w,axis=1)<.16; keep&=~(near&((c-w)@dr>-.022))
 tunic=mesh('tunic',vs,fs[keep][:,::-1])
