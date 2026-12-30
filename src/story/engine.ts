@@ -43,7 +43,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const land = buildSetting(t, heights, detail, kit, false); scene.add(land.setting);
   const shop = buildWorkshop(t, kit, tentShape, stage.golden); place.add(shop.group);
   const sun = new THREE.DirectionalLight('#ffd9a8', 4.3); sun.position.set(34, 21, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 90 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
-  const skyLight = new THREE.HemisphereLight('#b9cdea', '#d8b083', 1.35); scene.add(sun, sun.target, skyLight);
+  const skyLight = new THREE.HemisphereLight('#b9cdea', '#edc79c', 1.95); scene.add(sun, sun.target, skyLight);
 
   const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#5f7aa6', scarf: 'striped', sash: '#a5522f' }, 2), smith: new Person(smithy, { tunic: '#8f7257', scarf: '#c9b48e', sash: '#3b2a20' }, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
   const crowdSet = new Set<Person>(), crowd: { person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
