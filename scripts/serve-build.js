@@ -1,0 +1,13 @@
+/* Serves build/ the way netlify.toml does: same security headers, same fallback to index.html. */
+const fs = require('fs'), http = require('http'), path = require('path');
+const root = path.join(__dirname, '../build');
+const toml = fs.readFileSync(path.join(__dirname, '../netlify.toml'), 'utf8');
+const headers = {};
+[...toml.split('[headers.values]')[1].matchAll(/^\s+([\w-]+) = "(.+)"$/gm)].forEach(m => { headers[m[1]] = m[2]; });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon' };
+http.createServer((req, res) => {
+  const wanted = path.normalize(path.join(root, decodeURIComponent(req.url.split('?')[0])));
+  const file = wanted.startsWith(root) && fs.existsSync(wanted) && fs.statSync(wanted).isFile() ? wanted : path.join(root, 'index.html');
+  res.writeHead(200, { ...headers, 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}).listen(Number(process.env.PORT) || 4173);
