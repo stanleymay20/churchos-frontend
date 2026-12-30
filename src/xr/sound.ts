@@ -5,6 +5,8 @@ export interface Sound {
   /** A short sound at a place: a foot on sand, a hammer, wood set down, cloth. */
   tap(kind: 'step' | 'hammer' | 'wood' | 'cloth' | 'goat', at: [number, number, number], loud?: number): void;
   /** A steady sound that can be turned up and down, such as a spindle. */
+  /** Lowers wind, fire and spindle while someone speaks. */
+  duck(down: boolean): void;
   whirr(at: [number, number, number]): (level: number) => void;
 }
 export const createSound = (fire: [number, number, number]): Sound | null => {
@@ -34,6 +36,7 @@ export const createSound = (fire: [number, number, number]): Sound | null => {
   let current: AudioBufferSourceNode | null = null;
   return {
     context: c, isOn: () => on,
+    duck: down => { if (on) ambience.gain.setTargetAtTime(down ? 0.26 : 0.55, c.currentTime, 0.25); },
     setOn: value => { on = value; if (value) c.resume().catch(() => undefined); ambience.gain.linearRampToValueAtTime(value ? 0.55 : 0, c.currentTime + 0.6); },
     listen: (x, y, z, fx, fz) => {
       const l = c.listener;

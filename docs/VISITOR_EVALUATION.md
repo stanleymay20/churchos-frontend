@@ -22,3 +22,26 @@ their name. Do not ask about their faith. Do not record sound or video without s
 
 **What would change our plans:** if two or more cannot say why the gift was refused, the story is not clear enough. If two or more think the
 craftswoman is in the Bible, the labelling is not clear enough. If two or more stop because of speed, fix speed before anything else.
+
+## Comparing two openings
+
+The rest of the episode is the same in both. **Not run yet, no results.** Five people cannot prove a difference. Treat it as a way to notice problems.
+
+| | A, plain | B, anticipation |
+|---|---|---|
+| Address | `/episodes/enough?opening=a&seed=1` | `/episodes/enough?opening=b&seed=1` |
+| First thing seen | The helper walks up and speaks | A gift is refused in front of you, and then the helper speaks |
+
+Give each person one version only. Alternate them. Do not say that there are two. Write down, by hand:
+
+| Watch for | A or B, and what happened |
+|---|---|
+| Seconds until they first did something on purpose | |
+| Did they notice the refusal, without being told? | |
+| Did they go looking by themselves? Did they find the baskets? | |
+
+**Ask afterwards (learning):** Why did the giving stop? Which book of the Bible is it in? Which people here are invented?
+**Ask separately (enjoyment):** Did you enjoy it? Did the people seem alive? Would you go on?
+
+A longer visit is not a better visit. Prefer the opening whose visitors can explain Exodus 36 and tell fact from invention.
+Nothing is recorded by the software.

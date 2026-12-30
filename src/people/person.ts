@@ -49,7 +49,7 @@ const v = () => new THREE.Vector3(), wrap = (a: number) => Math.atan2(Math.sin(a
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 export class Person {
-  object = new THREE.Group(); act: Act = 'rest'; aim: THREE.Vector3 | null = null; gaze: THREE.Vector3 | null = null; smile = 0; nod = 0; shake = 0; face: number | null = null;
+  object = new THREE.Group(); act: Act = 'rest'; aim: THREE.Vector3 | null = null; gaze: THREE.Vector3 | null = null; smile = 0; nod = 0; shake = 0; surprise = 0; face: number | null = null;
   speed = 0; pace = 1.15; goal: THREE.Vector2 | null = null; phase: number; holding: THREE.Object3D | null = null; blocked: (x: number, z: number, self: Person) => [number, number] = () => [0, 0]; strike = 0; steps = 0;
   private bones: Record<string, THREE.Bone> = {}; private rest: Record<string, THREE.Quaternion> = {}; private model: Record<string, THREE.Quaternion> = {}; private at: Record<string, THREE.Vector3> = {};
   private faces: THREE.Mesh[] = []; private mouth: Record<string, number> = {}; private hands: [Hand, Hand] = [[...REST], [...REST]]; private leg: number; private size: number; private hipY: number;
@@ -177,7 +177,7 @@ export class Person {
     SPEECH.forEach(k => { const w = shape[k] || 0; this.mouth[k] = approach(this.mouth[k] || 0, w, 20, dt); set(k, this.mouth[k]); });
     if (time > this.blinkAt + 0.17) this.blinkAt = time + 1.8 + ((time * 7.13 + this.seed) % 1) * 3.4;
     this.mouth.smile = approach(this.mouth.smile || 0, Math.max(0.14, this.smile), 2.5, dt); set('smile', this.mouth.smile * (this.clock ? 0.45 : 0.72)); // a full smile on moving lips looks forced
-    set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + 0.13 + this.mouth.smile * 0.10)); set('browUp', this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1);
+    set('blink', Math.min(1, Math.max(0, 1 - Math.abs(time - this.blinkAt - 0.08) / 0.075) + 0.13 + this.mouth.smile * 0.10)); this.surprise = approach(this.surprise, 0, 0.45, dt); set('browUp', Math.min(1, this.surprise) + (this.clock ? 0.15 + 0.25 * Math.max(0, Math.sin(time * 1.7)) : 0.05 + this.mouth.smile * 0.1) * (1 - Math.min(1, this.surprise)));
   }
   /** Where the hands meet, for something carried in front. */
   between(out = v()) { return this.bones.handL.getWorldPosition(out).add(this.bones.handR.getWorldPosition(W1)).multiplyScalar(0.5); }

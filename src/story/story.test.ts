@@ -24,8 +24,8 @@ test('no more than three suggestions, and never one already heard', () => { cons
 test('a thing is only ever in one place', () => { const t = new Things(); t.add('scarlet', 'Thread', [1, 2, 3]); expect(() => t.add('scarlet', 'x', [0, 0, 0])).toThrow(); expect(t.take('scarlet', 'visitor')).toBe(true); expect(t.take('scarlet', 'weaver')).toBe(false); expect(t.give('scarlet', 'visitor', 'weaver')).toBe(true); expect(t.heldBy('visitor')).toBeNull(); t.put('scarlet'); expect(t.get('scarlet').at).toEqual([1, 2, 3]); t.take('scarlet', 'visitor'); t.reset(); expect(t.get('scarlet').holder).toBeNull(); });
 
 test('everyone in the workshop has a work, a wish, and ties to the others, and none is named as biblical', () => {
-  expect(characters.map(c => c.who).sort()).toEqual(['guide', 'smith', 'weaver']);
-  characters.forEach(c => { expect(c.wants && c.day && c.temper).toBeTruthy(); expect(c.ties.length).toBe(2); c.ties.forEach(t => { expect(t.to).not.toBe(c.who); expect(character(t.to)).toBeDefined(); }); expect(NAME[c.who]).toContain(c.name); });
+  expect(characters.map(c => c.who).sort()).toEqual(['elder', 'guide', 'smith', 'weaver']);
+  characters.forEach(c => { expect(c.wants && c.day && c.temper).toBeTruthy(); expect(c.ties.length).toBeGreaterThan(0); c.ties.forEach(t => { expect(t.to).not.toBe(c.who); expect(character(t.to)).toBeDefined(); }); expect(NAME[c.who]).toContain(c.name); });
   expect(line('cry').text.replace('!', '.')).toBe(plainText('Exodus 36:6').match(/“(.+?)”/)?.[1]); // the herald says the verse and nothing else
 });
 test('wood is taken by the metalworker only, and questions follow what has happened', () => {

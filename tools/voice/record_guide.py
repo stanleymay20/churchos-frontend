@@ -8,7 +8,7 @@ script = sys.argv[3] if len(sys.argv) > 3 else 'guide'   # 'guide' for the Taber
 SCRIPTS = {'guide': ('src/data/guide.tabernacle.json', 'src/data/guide.cues.json'), 'morning': ('src/data/story.morning.json', 'src/data/story.cues.json')}
 source, cue_file = (root/p for p in SCRIPTS[script])
 LINES = [{'id': l['id'], 'reply': l.get('reply') or l['text'], 'who': l.get('who', 'guide')} for l in json.loads(source.read_text())]
-VOICES = {'guide': (26, 0.9), 'weaver': (21, 0.88), 'smith': (27, 0.95), 'herald': (24, 0.86)}  # bm_george, bf_emma, bm_lewis, bm_daniel
+VOICES = {'guide': (26, 0.9), 'weaver': (21, 0.88), 'smith': (27, 0.95), 'herald': (24, 0.86), 'elder': (22, 0.84)}  # bm_george, bf_emma, bm_lewis, bm_daniel, bf_isabella
 EXTRA = {'bezalel': 'b ˈ ɛ z ə l ɛ l', 'oholiab': 'ə h ˈ Q l i æ b', 'brooches': 'b ɹ ˈ Q ʧ ɪ z',
          'measurements': 'm ˈ ɛ ʒ ə m ə n t s', 'altars': 'ˈ ɔː l t ə z',
          'christians': 'k ɹ ˈ ɪ s ʧ ᵊ n z', 'craftsmen': 'k ɹ ˈ ɑ ː f t s m ə n', 'curtains': 'k ˈ ɜ ː t ᵊ n z', "goats'": 'ɡ ˈ Q t s', 'lasts': 'l ˈ ɑ ː s t s',

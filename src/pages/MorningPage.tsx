@@ -5,13 +5,14 @@ import { Scripture } from '../components/Scripture';
 import type { StoryEngine, View } from '../story/engine';
 import { EvidenceCard, EvidenceList } from '../components/EvidenceCard';
 import { forThing } from '../evidence/evidence';
+import { Wondering } from '../components/Wondering';
 import { characters } from '../story/characters';
 import { NAME } from '../story/story';
 
 declare global { interface Window { __story?: StoryEngine } }
-const EMPTY: View = { caption: null, near: null, ask: [], holding: null, inspecting: false, canOffer: null, look: null, canOpen: false, canGo: false, canFeed: false, atGate: false, place: 'camp', session: 'none', third: false };
-const REFLECT = ['What ability has God given you that could serve someone else?', 'Whose contribution have you overlooked?', 'How can a community practise generosity without pressure?', 'What does it mean to draw near to God?', 'How could you encourage someone this week?'];
-type Sheet = null | 'evidence' | 'people' | 'menu' | 'help' | 'scripture' | 'reflect' | 'study';
+const EMPTY: View = { caption: null, near: null, ask: [], holding: null, inspecting: false, canOffer: null, look: null, canOpen: false, canGo: false, canFeed: false, atGate: false, wondering: [], place: 'camp', session: 'none', third: false };
+const REFLECT = ['What ability has God given you that could serve someone else?', 'Whose contribution have you overlooked?', 'How can a community practise generosity without pressure?', 'How can you serve without expecting to be noticed?', 'How should a leader respond when people have already given enough?', 'What does it mean to draw near to God?', 'How could you encourage someone this week?'];
+type Sheet = null | 'wonder' | 'evidence' | 'people' | 'menu' | 'help' | 'scripture' | 'reflect' | 'study';
 
 const Button: React.FC<{ onClick(): void; label?: string; children: React.ReactNode; wide?: boolean; pressed?: boolean }> = ({ onClick, label, children, wide, pressed }) => (
   <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} className={`hud pointer-events-auto min-h-[44px] ${wide ? 'px-4 py-2 font-semibold' : 'grid h-11 w-11 shrink-0 place-items-center'}`}>{children}</button>
@@ -26,7 +27,7 @@ const MorningPage: React.FC = () => {
     let live = true; const query = new URLSearchParams(window.location.search);
     import('../story/engine').then(async ({ createStory }) => {
       if (!live || !host.current) return;
-      const made = await createStory(host.current, { onView: v => { setView(v); const refs = v.caption?.references; if (refs) setHeardRefs(r => [...new Set([...r, ...refs])]); }, onFade: setFade, onSession: () => undefined, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches, fullQuality: query.get('quality') === 'full' });
+      const made = await createStory(host.current, { onView: v => { setView(v); const refs = v.caption?.references; if (refs) setHeardRefs(r => [...new Set([...r, ...refs])]); }, onFade: setFade, onSession: () => undefined, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches, fullQuality: query.get('quality') === 'full', seed: Number(query.get('seed')) || 1 + Math.floor(Math.random() * 9999), opening: query.get('opening') === 'a' ? 'a' : 'b' });
       if (!live) { made.dispose(); return; }
       engine.current = made; window.__story = made; setStatus('ready');
     }).catch(e => { if (!live) return; setWhy(e instanceof Error && e.message === 'no-graphics' ? 'This browser has 3D graphics turned off or does not support them.' : 'Part of the scene did not download. Check your connection and reload the page.'); setStatus('failed'); });
@@ -74,7 +75,7 @@ const MorningPage: React.FC = () => {
             {view.canFeed && <Button wide onClick={() => e?.feed()}>Lay it on the fire</Button>}
             {view.holding && view.canOffer && <Button wide onClick={() => e?.offer()}>Offer it</Button>}
             {view.holding && <Button wide pressed={view.inspecting} onClick={() => e?.inspect(!view.inspecting)}>{view.inspecting ? 'Lower it' : 'Look closely'}</Button>}
-            {about && <Button wide pressed={proof === about} onClick={() => setProof(proof === about ? null : about)}>Evidence</Button>}
+            {about && <Button wide pressed={proof === about} onClick={() => { if (proof !== about) e?.noticed(`opens evidence: ${about}`); setProof(proof === about ? null : about); }}>How do we know?</Button>}
             {view.holding && <Button wide onClick={() => e?.putBack()}>Put it down</Button>}
             {!view.holding && view.look && <Button wide onClick={() => e?.use()}>Pick up: {view.look.name}</Button>}
             {view.canOpen && !view.look && <Button wide onClick={() => e?.use()}>Lift the cover</Button>}
@@ -96,10 +97,11 @@ const MorningPage: React.FC = () => {
         <div className="flex justify-between">{sheet !== 'menu' ? <button type="button" className="btn-quiet" onClick={() => setSheet('menu')}><ArrowLeft className="h-5 w-5" aria-hidden /> Menu</button> : <span />}<button ref={closer} type="button" className="btn-quiet px-3" aria-label="Back to the camp" onClick={() => setSheet(null)}><X className="h-5 w-5" aria-hidden /></button></div>
         {sheet === 'menu' && <><h2 className="mt-4 text-3xl">{view.place === 'camp' ? 'The workshop' : 'The finished sanctuary'}</h2><div className="mt-6 grid gap-2 sm:grid-cols-2">
           <button type="button" className="btn" onClick={() => setSheet(null)}>Continue</button>
+          <button type="button" className="btn-quiet" onClick={() => setSheet('wonder')}>What you may be wondering</button>
           <button type="button" className="btn-quiet" onClick={() => setSheet('scripture')}>Scripture</button>
           <button type="button" className="btn-quiet" onClick={() => setSheet('evidence')}>Evidence</button>
           <button type="button" className="btn-quiet" onClick={() => setSheet('people')}>The people here</button>
-          <button type="button" className="btn-quiet" onClick={() => setSheet('reflect')}>Reflect or pray</button>
+          <button type="button" className="btn-quiet" onClick={() => { e?.noticed('opens reflection'); setSheet('reflect'); }}>Reflect or pray</button>
           <Link className="btn-quiet" to="/learn/enough">Study this in depth</Link>
           <button type="button" className="btn-quiet" aria-pressed={captions} onClick={() => setCaptions(!captions)}><Subtitles className="h-5 w-5" aria-hidden /> Captions {captions ? 'on' : 'off'}</button>
           <button type="button" className="btn-quiet" aria-pressed={view.third} onClick={() => e?.third(!view.third)}>{view.third ? 'See through your own eyes' : 'See yourself walking'}</button>
@@ -108,6 +110,7 @@ const MorningPage: React.FC = () => {
           {support.vr && <button type="button" className="btn-quiet" onClick={() => xr('vr')}>Enter VR</button>}
           {support.ar && view.place === 'camp' && <><button type="button" className="btn-quiet" onClick={() => xr('table')}>Workshop on your table (AR)</button><button type="button" className="btn-quiet" onClick={() => xr('life')}>Life size in your room (AR)</button></>}
           <button type="button" className="btn-quiet" onClick={() => setSheet('help')}>Help</button><Link className="btn-quiet" to="/episodes/enough/read">Read it instead</Link><Link className="btn-quiet" to="/bible">Leave</Link></div></>}
+        {sheet === 'wonder' && <Wondering items={view.wondering} />}
         {sheet === 'people' && <><h2 className="mt-4 text-3xl">The people here</h2><p className="mt-2 text-linen/85">Invented for this story. None of them is in the Bible.</p>{characters.map(c => <section key={c.who} className="mt-6"><h3 className="text-xl">{c.name}</h3><p>{c.work}. {c.temper}.</p><p className="mt-1 text-linen/85">Wants: {c.wants.charAt(0).toLowerCase() + c.wants.slice(1)}.</p><ul className="mt-1 text-linen/85">{c.ties.map(t => <li key={t.to}>With {characters.find(x => x.who === t.to)?.name}: {t.how}</li>)}</ul></section>)}</>}
         {sheet === 'evidence' && <><h2 className="mt-4 text-3xl">Evidence</h2><p className="mt-2 text-linen/85">What Scripture says, what archaeologists have found, and what we made up. No specialist has reviewed it yet.</p><EvidenceList /></>}
         {sheet === 'help' && <><h2 className="mt-4 text-3xl">Help</h2><ul className="mt-4 list-disc space-y-2 pl-5"><li>Look: drag, or press the left and right arrow keys.</li><li>Walk: tap the ground, or use W A S D or the up and down arrow keys.</li><li>Speak: tap a person, or stand near and press T.</li><li>Pick up, open or look closely: tap the thing, or press E. Drag to turn what you hold.</li><li>Nothing is timed. You can stand still and watch for as long as you like.</li></ul></>}

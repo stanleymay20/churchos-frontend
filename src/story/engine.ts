@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import cues from '../data/story.cues.json';
 import { act, Doing, face, go, Mind, Step, until, wait } from '../people/mind';
+import { Director, random, State } from './events';
+import { sinai } from '../data/events.sinai';
 import { Ground, Spot } from '../people/ground';
 import { Body, loadBody, Look, Person } from '../people/person';
 import { Cues, Voices } from '../people/voices';
@@ -18,14 +20,15 @@ import { BENCH, blockedAt, buildWorkshop, COILS, HEARTH, LOGS, LOOM, SPIN, STONE
 
 export type Name = 'guide' | 'weaver' | 'smith' | 'elder';
 export interface View {
-  caption: Line | null; near: Who | null; ask: Line[]; holding: Thing | null; inspecting: boolean; canOffer: Who | null; look: Thing | null; canOpen: boolean; canGo: boolean; canFeed: boolean; atGate: boolean; place: Memory['place']; session: 'none' | 'vr' | 'ar'; third: boolean;
+  caption: Line | null; near: Who | null; ask: Line[]; holding: Thing | null; inspecting: boolean; canOffer: Who | null; look: Thing | null; canOpen: boolean; canGo: boolean; canFeed: boolean; atGate: boolean; wondering: { id: string; state: State }[]; place: Memory['place']; session: 'none' | 'vr' | 'ar'; third: boolean;
 }
 export interface StoryEngine {
+  /** Something the visitor did outside the scene, such as opening a card. */ noticed(what: string): void;
   ask(id: string): void; question(text: string): void; offer(): void; putBack(): void; feed(): void; inspect(on: boolean): void; use(): void; addressNearest(): void; finished(): Promise<void>; back(): Promise<void>; replay(): void;
   pause(on: boolean): void; setSound(on: boolean): void; third(on: boolean): void; enterVR(): Promise<void>; enterAR(overlay: HTMLElement, size: 'table' | 'life'): Promise<void>; arSize(kind: 'table' | 'life' | 'smaller' | 'larger'): number; dispose(): void;
   stats(): { calls: number; triangles: number; fps: number; frames: number[] }; state(): Record<string, unknown>; manual(on: boolean): void; step(dt: number): void; sim(dt: number): void; look(yaw: number, pitch: number): void; put(x: number, z: number): void; lab(name: string): void; camera(from: [number, number, number] | null, to?: [number, number, number]): void; log(): { t: number; what: string }[];
 }
-interface Options { onView(v: View): void; onFade(text: string | null): void; onSession(m: 'none' | 'vr' | 'ar'): void; reducedMotion: boolean; fullQuality: boolean }
+interface Options { onView(v: View): void; onFade(text: string | null): void; onSession(m: 'none' | 'vr' | 'ar'): void; reducedMotion: boolean; fullQuality: boolean; /** The same seed gives the same morning. */ seed: number; opening: 'a' | 'b' }
 
 const CROWD: Look[] = [
   { tunic: '#8d7352', scarf: '#d9cbb0', sash: '#4c2f22' }, { tunic: '#6d5a48', scarf: '#8a4b34', sash: '#c9b185' }, { tunic: '#c9b48e', scarf: '#5b6b7a', sash: '#6a2b22' }, { tunic: '#4c5b63', scarf: '#d6c6a4', sash: '#8d6b3c' },
@@ -61,7 +64,8 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   // ---- The visitor
   const visitor = { x: 15.4, z: 0.9, yaw: Math.PI / 2, pitch: -0.02, path: [] as Spot[], still: 0 }, avatar = new Person({ ...farSmith }, { tunic: '#5f7078', scarf: '#cdbd9d', sash: '#3b2a20' }, 9); avatar.object.visible = false; place.add(avatar.object);
   let third = false, now = 0, paused = false, manual = false, mode: 'none' | 'vr' | 'ar' = 'none', inspecting = false, spin = [0, 0], talking: Name | null = null, silence = 0, sound: Sound | null = null, world: World | null = null, wantSound = false, override: { from: THREE.Vector3; to: THREE.Vector3 } | null = null, ledToStore = false, canGo = false, labOn = false;
-  const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(now * 100) / 100, what }); if (events.length > 600) events.shift(); };
+  const opening = o.opening; let dawn = 0, seed = o.seed, chance = random(seed); const director = new Director(sinai, seed);
+  const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(now * 100) / 100, what }); if (events.length > 600) events.shift(); director.tell(what); };
   const left: Partial<Record<Name, number>> = {}, eye = new THREE.Vector3(); let caption: Line | null = null, viewKey = '';
   const who = (n: Name) => n as Who;
   const voices = new Voices('morning', cues as unknown as Cues, () => sound, l => { caption = l ? line(l.id) : null; if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => now);
@@ -76,7 +80,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   }; });
 
   // ---- What people do all morning, whether or not anyone is watching
-  const heldFloor = new Set(['ate', 'ate2', 'ate3', 'sang', 'sang2', 'sang3', 'rows', 'rows2', 'green', 'green2', 'wood', 'bring', 'goaty', 'goatme', 'goatyou']);
+  const heldFloor = new Set(['ate', 'ate2', 'ate3', 'sang', 'sang2', 'sang3', 'rows', 'rows2', 'green', 'green2', 'wood', 'bring', 'goaty', 'goatme', 'goatyou', 'e_look', 'e_welcome']);
   const speak = (n: Name, id: string, reach = 18): Step => { let started = false, over = false; return () => { if (!started) { if (voices.now || talking || (chatting && !heldFloor.has(id)) || toVisitor(people[n]) > reach || memory.place !== 'camp') return true; started = true; people[n].act = people[n].act === 'carry' ? 'carry' : 'talk'; say(n, id).then(() => { over = true; if (people[n].act === 'talk') people[n].act = 'rest'; }); } return over; }; };
   /** Small talk between people who know each other. Each piece is said once a visit, and never over someone else. */
   let chatting = false;
@@ -98,10 +102,20 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     }
     p.gaze = null;
   }
+  let order = [false, false]; // which small talk comes first this morning
   const benchSpot: Record<string, [number, number]> = { coil1: [-0.55, -0.02], coil2: [0.3, -0.28], coil3: [-0.05, -0.28] };
   function* guideDay(): Doing {
     const p = people.guide; let n = 0;
-    if (!memory.met.includes('guide')) {
+    if (memory.seenStore && !memory.met.includes('guide')) memory.met.push('guide'); // no use inviting someone in who has already looked behind the loom
+    if (!memory.met.includes('guide') && opening === 'b') { // he has been watching what just happened, and sees that you were too
+      yield during(until(() => heard(memory, 'e_keep') || (director.state('refused') !== 'DORMANT' && director.state('refused') !== 'AVAILABLE' && !voices.now && !minds.weaver.busy), 24), () => { p.gaze = people.weaver.headAt(); p.smile = 0.5; });
+      yield during(wait(0.7), () => { p.gaze = eye; });
+      if (toVisitor(p) < 13) {
+        const f = forward(); yield during(walk(p, visitor.x + f.x * 2.1 - f.z * 0.7, visitor.z + f.z * 2.1 + f.x * 0.7, 1.15, 0.5), dt => { silence += dt; p.gaze = Math.sin(now * 1.7) > 0.2 ? eye : people.weaver.headAt(); });
+        yield face(p, visitor.x, visitor.z); p.gaze = eye; yield until(() => !voices.now, 6);
+        if (toVisitor(p) < 7 && !memory.seenStore) { memory.met.push('guide'); p.smile = 0.9; yield speak('guide', 'intro'); const w = people.weaver; yield during(wait(1.5), () => { p.gaze = w.headAt(); if (!minds.weaver.busy) { w.gaze = p.headAt(); w.smile = 0.9; } }); if (!minds.weaver.busy) { w.gaze = null; w.smile = 0.15; } yield speak('guide', 'come'); yield* lead(BENCH.x + 0.3, BENCH.z + 1.15); }
+      }
+    } else if (!memory.met.includes('guide')) {
       yield during(walk(p, 12.3, 1.9, 1.0), () => { p.gaze = toVisitor(p) < 8 ? eye : null; p.smile = toVisitor(p) < 7 ? 0.8 : 0; });
       if (toVisitor(p) < 7) { yield face(p, visitor.x, visitor.z); yield wait(0.5); memory.met.push('guide'); yield speak('guide', 'intro'); p.smile = 0.35; yield wait(0.5); yield speak('guide', 'come'); yield* lead(BENCH.x + 0.3, BENCH.z + 1.15); }
     }
@@ -113,12 +127,12 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
         yield* lay('guide', BENCH.x + bx, BENCH.top, BENCH.z + bz);
         if (heard(memory, 'where') && !heard(memory, 'twice')) { yield face(p, people.weaver.x, people.weaver.z); p.gaze = people.weaver.headAt(); yield speak('guide', 'once'); yield speak('weaver', 'twice'); p.smile = 0.9; yield wait(1.4); p.smile = 0.1; p.gaze = null; }
       }
-      yield wait(1.5); yield walk(p, 6.4, -2.0); yield* banter(...(heard(memory, 'wood') || memory.fed ? ['green', 'green2'] : ['wood', 'bring'])); p.gaze = null;
+      yield wait(1.5); yield walk(p, 6.4, -2.0); yield* banter(...(memory.fed || (heard(memory, 'wood') !== order[0]) ? ['green', 'green2'] : ['wood', 'bring'])); if (heard(memory, 'green')) yield* banter('wood', 'bring'); p.gaze = null;
       if (things.get('wood').holder === null && shop.objects.wood.visible) {
         yield walk(p, LOGS.x - 0.4, LOGS.z + 1.45); yield* lift('guide', 'wood'); yield walk(p, HEARTH.x + 0.9, HEARTH.z + 1.05); yield face(p, HEARTH.x, HEARTH.z); p.aim = new THREE.Vector3(HEARTH.x, 0.35, HEARTH.z); p.act = 'place'; yield wait(1.0);
         things.put('wood'); shop.objects.wood.visible = false; shop.feed(); record('guide feeds the fire'); p.act = 'rest'; yield during(wait(2.4), () => { p.gaze = new THREE.Vector3(HEARTH.x, 0.5, HEARTH.z); }); p.gaze = null;
       }
-      yield walk(p, LOOM.x + 1.05, LOOM.z + 0.7); yield face(p, LOOM.x, LOOM.z + 0.7); yield during(act(p, 'cloth', 8), () => { p.gaze = new THREE.Vector3(LOOM.x, 1.45 + Math.sin(now * 0.6) * 0.3, LOOM.z + 0.6); }); p.gaze = null; yield* banter(...(heard(memory, 'rows') ? ['ate', 'ate2', 'ate3'] : ['rows', 'rows2'])); yield wait(1.0);
+      yield walk(p, LOOM.x + 1.05, LOOM.z + 0.7); yield face(p, LOOM.x, LOOM.z + 0.7); yield during(act(p, 'cloth', 8), () => { p.gaze = new THREE.Vector3(LOOM.x, 1.45 + Math.sin(now * 0.6) * 0.3, LOOM.z + 0.6); }); p.gaze = null; yield* banter(...(heard(memory, 'rows') !== order[1] ? ['ate', 'ate2', 'ate3'] : ['rows', 'rows2'])); if (heard(memory, 'ate') && n) yield* banter('rows', 'rows2'); yield wait(1.0);
       if (things.get(id).holder === null && Math.abs(things.get(id).at[1] - BENCH.top) < 0.05) { yield walk(p, BENCH.x + bx, BENCH.z + 1.05); yield* lift('guide', id); yield walk(p, LOOM.x + 1.0, LOOM.z + 1.9); yield* lay('guide', LOOM.x + 0.5, 0, LOOM.z + 2.05); }
       yield walk(p, 6.9, 0.6); yield face(p, 20, 4); yield during(wait(6), () => { p.gaze = new THREE.Vector3(20, 1.5, 4 + Math.sin(now * 0.4) * 9); }); yield during(wait(4), () => { p.gaze = new THREE.Vector3(-60, 40, -20); }); p.gaze = null;
       const next = things.get(`coil${(n + 1) % 3 + 1}`);
@@ -130,7 +144,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   function* weaverDay(): Doing {
     const p = people.weaver;
     for (;;) {
-      yield walk(p, SPIN.x, SPIN.z); yield face(p, 9, 2.4); yield during(act(p, 'spin', 17 + (now * 7) % 9), () => { p.gaze = Math.sin(now * 0.35) > 0.93 && toVisitor(p) < 7 && sees(p) ? eye : null; }); p.gaze = null;
+      yield walk(p, SPIN.x, SPIN.z); yield face(p, 9, 2.4); yield during(act(p, 'spin', 15 + chance() * 11), () => { p.gaze = Math.sin(now * 0.35) > 0.93 && toVisitor(p) < 7 && sees(p) ? eye : null; }); p.gaze = null;
       p.act = 'offer'; yield during(wait(3.6), () => { p.gaze = p.between().add(new THREE.Vector3(0, -0.05, 0)); }); p.act = 'rest'; p.gaze = null; yield* banter('sang', 'sang2', 'sang3'); // holds the thread up to look at it
       yield face(p, STOOL.x, STOOL.z); yield during(act(p, 'cloth', 3), () => undefined);
       yield walk(p, LOOM.x + 1.0, LOOM.z - 0.55); yield face(p, LOOM.x, LOOM.z - 0.55); yield during(act(p, 'cloth', 11), () => { p.gaze = new THREE.Vector3(LOOM.x, 1.4, LOOM.z - 0.5 + Math.sin(now * 1.1) * 0.3); }); p.gaze = null; yield wait(1.3);
@@ -139,39 +153,54 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   function* smithDay(): Doing {
     const p = people.smith;
     for (;;) {
-      yield walk(p, STONE.x, STONE.z + 0.95); yield face(p, STONE.x, STONE.z); yield act(p, 'hammer', 13); p.act = 'rest'; yield during(wait(2.6), () => { p.gaze = new THREE.Vector3(STONE.x, STONE.top, STONE.z); }); yield act(p, 'hammer', 9); p.gaze = null;
+      yield walk(p, STONE.x, STONE.z + 0.95); yield face(p, STONE.x, STONE.z); yield act(p, 'hammer', 10 + chance() * 6); p.act = 'rest'; yield during(wait(2.6), () => { p.gaze = new THREE.Vector3(STONE.x, STONE.top, STONE.z); }); yield act(p, 'hammer', 6 + chance() * 6); p.gaze = null;
       yield walk(p, HEARTH.x - 0.75, HEARTH.z + 1.05); yield face(p, HEARTH.x, HEARTH.z); yield act(p, 'cloth', 4); yield during(wait(2), () => { p.gaze = people.guide.headAt(); }); p.gaze = null;
     }
   }
-  function* elderDay(): Doing { // someone who has not heard the news
-    const p = people.elder; let n = 0;
-    for (;; n++) {
-      p.object.position.set(19.2, 0, -5.4); yield wait(n ? 38 : 24); things.take('bundle', 'elder'); p.act = 'carry'; yield walk(p, 6.4, 0.2, 0.85); yield walk(p, SPIN.x + 1.75, SPIN.z - 0.9, 0.8);
-      const w = people.weaver; yield face(p, w.x, w.z); p.gaze = w.headAt();
-      if (!minds.weaver.busy && w.distance(p.x, p.z) < 4) { minds.weaver.interrupt(refuseElder()); yield wait(5.2); p.nod = 1; p.smile = 0.7; yield wait(1.6); } else { yield wait(2); }
-      p.gaze = null; yield walk(p, 10, 0.4, 0.85); yield walk(p, 19.2, -5.4, 0.85); p.smile = 0; things.put('bundle'); p.act = 'rest';
+  function* elderDay(): Doing { // someone who has not heard the news. She comes once with a gift, and later with empty hands.
+    const p = people.elder, w = people.weaver, soon = opening === 'b' && !heard(memory, 'another');
+    if (!heard(memory, 'another')) {
+      if (soon) { p.object.position.set(14.2, 0, -0.4); p.object.rotation.y = -Math.PI / 2; } else p.object.position.set(19.2, 0, -5.4);
+      yield wait(soon ? 0.6 : 24); things.take('bundle', 'elder'); p.act = 'carry'; if (!soon) yield walk(p, 6.4, 0.2, 0.85);
+      let seen = false; yield during(walk(p, SPIN.x + 1.95, SPIN.z - 0.9, soon ? 1.05 : 0.8), () => { p.gaze = w.distance(p.x, p.z) < 6 ? w.headAt() : null; if (!seen && w.distance(p.x, p.z) < 4.6 && !minds.weaver.busy) { seen = true; minds.weaver.interrupt(refuseElder()); } });
+      yield face(p, w.x, w.z); p.gaze = w.headAt(); if (!seen) { yield until(() => !minds.weaver.busy, 25); if (!minds.weaver.busy) minds.weaver.interrupt(refuseElder()); }
+      yield until(() => heard(memory, 'e_keep') || !minds.weaver.busy, 14); yield until(() => !voices.now, 5); p.nod = 1; p.smile = 0.8; yield wait(1.4); p.gaze = null;
+    }
+    yield walk(p, 10, -1.6, 0.85); yield walk(p, 19.2, -5.4, 0.85); p.smile = 0.1; if (things.heldBy('elder')) things.put('bundle'); p.act = 'rest';
+    for (let n = 0; ; n++) {
+      yield wait(50 + chance() * 25); yield walk(p, 6.4, 0.2, 0.85); yield walk(p, SPIN.x + 2.0, SPIN.z - 1.1, 0.8); yield face(p, w.x, w.z); p.gaze = w.headAt();
+      if (!n && !minds.weaver.busy && w.distance(p.x, p.z) < 5) { p.smile = 0.6; yield* banter('e_look', 'e_welcome'); }
+      yield during(wait(16), () => { p.gaze = w.distance(p.x, p.z) < 5 ? w.between() : new THREE.Vector3(LOOM.x, 1.3, LOOM.z); }); p.gaze = null; yield walk(p, 10, -1.6, 0.85); yield walk(p, 19.2, -5.4, 0.85);
     }
   }
-  function* refuseElder(): Doing { const p = people.weaver, e = people.elder; yield face(p, e.x, e.z); p.gaze = e.headAt(); p.smile = 0.9; p.act = 'refuse'; p.shake = 0.8; const line_ = speak('weaver', 'another'); let first = true; yield during(line_, () => { if (first) first = false; p.act = 'refuse'; }); yield wait(1.4); p.act = 'rest'; p.smile = 0.2; p.gaze = null; }
+  function* refuseElder(): Doing { // the spindle stops, she looks at the bundle, then at the woman, and only then speaks
+    const p = people.weaver, e = people.elder; p.act = 'rest'; yield during(face(p, e.x, e.z), () => { p.gaze = e.between(); }); yield during(wait(0.5), () => { p.gaze = e.between(); }); p.gaze = e.headAt(); p.smile = 0.7; p.act = 'refuse'; p.shake = 0.8; record('the older woman is turned away');
+    e.surprise = 1; yield during(speak('weaver', 'another'), () => { p.act = 'refuse'; p.gaze = e.headAt(); }); p.act = 'rest'; yield wait(0.35);
+    yield during(speak('elder', 'e_new'), () => { e.gaze = p.headAt(); if (e.act === 'talk') e.act = 'carry'; }); yield during(wait(0.6), () => { p.gaze = e.between(); }); p.smile = 0.9; p.nod = 0.6; yield during(speak('weaver', 'e_keep'), () => { p.gaze = e.headAt(); });
+    yield during(wait(1.2), () => { p.gaze = new THREE.Vector3(STORE.x, 0.7, STORE.z); }); p.act = 'rest'; p.smile = 0.2; p.gaze = null; // a glance at what is behind the loom
+  }
 
   // ---- Meeting the visitor
+  const inHand = () => { const th = things.heldBy('visitor'); return th ? shop.objects[th.id].position.clone() : eye; };
   function* attend(n: Name, ids: string[]): Doing {
     const p = people[n], carrying = things.heldBy(n); talking = n; silence = 0; p.stop(); p.act = carrying ? 'carry' : 'rest';
     yield during(face(p, visitor.x, visitor.z), () => { p.gaze = eye; }); p.smile = character(who(n))?.warmth ?? 0.6;
     const rest = () => { p.act = carrying ? 'carry' : 'rest'; };
     for (const id of ids) {
-      if (id === 'decline') { p.act = 'refuse'; p.shake = 0.55; p.smile = 0.9; }
-      let over = false; say(n, id).then(() => { over = true; });
-      yield () => { p.gaze = eye; if (id === 'show') { p.act = 'spin'; p.gaze = p.between().add(new THREE.Vector3(0, 0.05, 0)); } else if (id !== 'decline' && !carrying) p.act = id === 'still' ? 'refuse' : 'talk'; return over || toVisitor(p) > 5; };
+      if (id === 'decline') { yield during(wait(0.45), () => { p.gaze = inHand(); }); p.act = 'refuse'; p.surprise = 0.5; p.shake = 0.55; p.smile = 0.8; }
+      let over = false; const from = now; say(n, id).then(() => { over = true; });
+      yield () => { p.gaze = id === 'decline' && now - from > 2.4 && now - from < 3.6 ? new THREE.Vector3(STORE.x, 0.7, STORE.z) : eye; if (id === 'show') { p.act = 'spin'; p.gaze = p.between().add(new THREE.Vector3(0, 0.05, 0)); } else if (id !== 'decline' && !carrying) p.act = id === 'still' ? 'refuse' : 'talk'; return over || toVisitor(p) > 5; };
       if (toVisitor(p) > 5) { voices.hush(); break; }
       if (id === 's_thanks') { layOnFire(); p.nod = 1; }
       if (id === 'decline2') { rest(); yield* showStore(); }
       if (id === 'show') { p.act = 'rest'; yield act(p, 'spin', 3); }
+      if (id === 's_show') { yield face(p, STONE.x, STONE.z); yield during(act(p, 'hammer', 5), () => { p.gaze = new THREE.Vector3(STONE.x, STONE.top, STONE.z); }); }
       if (id === 'store') { rest(); yield* takeToStore(); }
       yield wait(0.35);
     }
     rest(); silence = 0; tell();
-    yield () => { p.gaze = eye; p.face = Math.atan2(visitor.x - p.x, visitor.z - p.z); return toVisitor(p) > 3.9 || silence > 7 || pending !== null; };
+    const about = () => things.heldBy('visitor') ? inHand() : n === 'smith' ? new THREE.Vector3(STONE.x, STONE.top, STONE.z) : new THREE.Vector3(LOOM.x, 1.3, LOOM.z); // nobody stares: now and then the eyes go to the work
+    yield () => { p.gaze = (now + n.length) % 5.6 > 4.5 ? about() : eye; p.face = Math.atan2(visitor.x - p.x, visitor.z - p.z); return toVisitor(p) > 3.9 || silence > 7 || pending !== null; };
     p.gaze = null; p.smile = 0.15; p.face = null; if (talking === n) talking = null; tell();
   }
   function* showStore(): Doing { const p = people.weaver; ledToStore = true; p.act = 'beckon'; yield wait(1.1); p.act = 'rest'; yield walk(p, STORE.x + 1.75, STORE.z - 0.6); yield face(p, STORE.x, STORE.z); p.act = 'cloth'; yield wait(0.8); shop.draw(); sound?.tap('cloth', [STORE.x, 0.7, STORE.z]); record('the store is uncovered'); yield wait(1.2); p.act = 'point'; p.aim = new THREE.Vector3(STORE.x, 0.4, STORE.z + 0.8); yield until(() => toVisitor(p) < 4, 10); let over = false; say('weaver', 'reveal').then(() => { over = true; }); yield until(() => over, 9); p.act = 'rest'; p.aim = null; yield wait(1.5); if (toVisitor(p) < 5) memory.seenStore = true; if (memory.seenStore && !heard(memory, 'explain')) { talking = null; minds.guide.interrupt(explain()); } }
@@ -192,8 +221,10 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const far = [farMan, farWoman, farWoman, farMan, farSmith], errands: Spot[] = [[14, -6], [12, 8], [21, 11], [26, -1], [-8, 6.5], [-9, -5], [1, -10], [9.5, -11], [29, 7], [29, -6.5], [16, 14.5], [-17, 3], [6, 16], [20, -13]];
   const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.2, 14), new THREE.MeshStandardMaterial({ color: '#9c7440', roughness: 1, normalMap: t.goatNormal }));
   const addFar = (body: Body, look: Look, seed: number, day: (p: Person) => Doing, x: number, z: number, carry = false) => { const p = new Person(body, look, seed); p.object.position.set(x, 0, z); p.blocked = people.guide.blocked; const load = carry ? basket.clone() : null; if (load) place.add(load); place.add(p.object); crowdSet.add(p); crowd.push({ person: p, mind: new Mind(p, () => day(p)), load, wait: 0 }); return p; };
-  const roam = (seed: number, carry: boolean) => function* day(p: Person): Doing { let k = seed; for (;;) { k = (k * 5 + 3) % errands.length; if (carry) p.act = 'carry'; yield walk(p, errands[k][0], errands[k][1], 0.85 + (seed % 5) * 0.09, 0.6); yield wait(2 + (k * 3) % 9); } };
-  for (let i = 0; i < (coarse ? 6 : 11); i++) addFar(far[i % far.length], CROWD[i % CROWD.length], 10 + i * 1.7, roam(i * 3 + 1, i % 3 === 0), errands[(i * 5) % errands.length][0], errands[(i * 5) % errands.length][1], i % 3 === 0);
+  const roam = (seed: number, carry: boolean) => function* day(p: Person): Doing { let k = seed; for (;;) { do k = (k * (now - dawn < 32 ? 1 : 5) + 3) % errands.length; while (now - dawn < 32 && (errands[k][0] < 0) !== (p.x < 0)); // nobody crosses the opening
+      if (carry) p.act = 'carry'; yield walk(p, errands[k][0], errands[k][1], 0.85 + (seed % 5) * 0.09, 0.6); yield wait(2 + (k * 3) % 9); } };
+  const clear = errands.filter(([x]) => x < 0 || x > 13);
+  for (let i = 0; i < (coarse ? 6 : 11); i++) addFar(far[i % far.length], CROWD[i % CROWD.length], 10 + i * 1.7, roam(i * 3 + 1, i % 3 === 0), ...clear[(i * 5) % clear.length], i % 3 === 0);
   const chat = (ox: number, oz: number, first: boolean) => function* day(p: Person): Doing { for (;;) { yield during(face(p, ox, oz), () => undefined); yield during(wait(3.4), () => { p.act = (Math.floor(now / 3.4) % 2 === 0) === first ? 'beckon' : 'rest'; p.gaze = new THREE.Vector3(ox, 1.5, oz); }); } };
   addFar(farMan, CROWD[2], 31, chat(12.9, -9.4, true), 11.8, -9.9); addFar(farWoman, CROWD[5], 32, chat(11.8, -9.9, false), 12.9, -9.4);
   addFar(farWoman, CROWD[4], 33, function* cook(p): Doing { for (;;) { yield face(p, 14.8, 7.9); yield act(p, 'cloth', 9); yield wait(3); } }, 14.2, 7.3);
@@ -201,7 +232,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
 
   // ---- Goats. One of them would rather eat thread.
   const FIELD: Spot = [0.5, 11.5], goats = goatModel ? Array.from({ length: coarse ? 5 : 8 }, (_, i) => { const g = new Goat(goatModel, i * 1.37, i === 0 ? 0.62 : 0.88 + (i % 3) * 0.08, ['#ffffff', '#b98a62', '#f0dfc8', '#6f5a4a', '#ffffff', '#c9b79c', '#8b6a4d', '#fff4e2'][i]), at = ground.nearest(FIELD[0] + Math.cos(i * 2.4) * (1.5 + i * 0.42), FIELD[1] + Math.sin(i * 2.4) * (1 + i * 0.3)) || FIELD; g.object.position.set(at[0], 0, at[1]); g.object.rotation.y = i * 1.9; place.add(g.object); return g; }) : [], bite = new THREE.Group(); { const c = shop.objects.blue.clone(true); c.userData = {}; c.traverse(o => { o.userData = {}; }); c.scale.setScalar(0.8); c.rotation.x = 1.4; bite.add(c); bite.visible = false; place.add(bite); }
-  let raid: 'grazing' | 'coming' | 'eating' | 'leaving' = 'grazing', raidAt = 58, raidFor = 0, owesThanks = false;
+  let raid: 'grazing' | 'coming' | 'eating' | 'leaving' = 'grazing', raidFor = 0, owesThanks = false;
   function* shoo(): Doing { // she has to see to it herself
     const p = people.weaver, g = goats[0]; yield face(p, g.x, g.z); p.gaze = g.object.position.clone().setY(0.5); let over = false; talking = null; if (toVisitor(p) < 18) say('weaver', 'goaty').then(() => { over = true; }); else over = true; p.act = 'refuse'; yield until(() => over || raid === 'leaving', 4); p.act = 'rest'; yield until(() => raid === 'leaving', 5.5);
     if (raid !== 'leaving') { p.act = 'beckon'; yield walk(p, g.x - 0.9, g.z - 0.5, 1.5, 0.9); flee('weaver'); yield speak('weaver', 'goatme'); } else if (memory.goat === 'visitor' && owesThanks) { owesThanks = false; yield face(p, visitor.x, visitor.z); p.gaze = eye; p.smile = 0.9; yield speak('weaver', 'goatyou'); yield wait(1.2); }
@@ -216,28 +247,28 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     });
     const g = goats[0]; if (!g) return; const [bx, bz]: Spot = [5.75, 3.05]; raidFor += dt;
     if (owesThanks && !minds.weaver.busy && !talking && !voices.now && !chatting) { owesThanks = false; minds.weaver.interrupt(thankForGoat()); } // as soon as she is free
-    if (raid === 'grazing' && now > raidAt && memory.place === 'camp' && !talking && !voices.now && !labOn) { raid = 'coming'; raidFor = 0; g.alarm = 0; g.walk(ground, [bx + 0.2, bz + 0.75], 0.95); record('a goat leaves the herd'); }
+    if (raid === 'grazing' && director.mayBegin('goat') && !crying && memory.place === 'camp' && !talking && !voices.now && !labOn) { raid = 'coming'; raidFor = 0; g.alarm = 0; g.walk(ground, [bx + 0.2, bz + 0.75], 0.95); record('a goat leaves the herd'); }
     else if (raid === 'coming' && !g.goal.length) { raid = 'eating'; raidFor = 0; g.object.rotation.y = Math.atan2(5.85 - g.x, 2.4 - g.z); g.down = 0; g.alarm = 0; bite.visible = true; record('the goat takes some thread'); sound?.tap('goat', [g.x, 0.5, g.z], 0.8); }
     else if (raid === 'eating' && raidFor > 2.5 && !minds.weaver.busy && !talking && !voices.now && raidFor < 40) { minds.weaver.interrupt(shoo()); raidFor = 40; }
-    else if (raid === 'leaving' && !g.goal.length) { raid = 'grazing'; g.alarm = 0; raidAt = now + 240; }
+    else if (raid === 'leaving' && !g.goal.length) { raid = 'grazing'; g.alarm = 0; }
     if ((raid === 'eating' || raid === 'coming') && dist(visitor, g.x, g.z) < 1.7) flee('visitor');
     if (bite.visible) { g.mouth(held); place.worldToLocal(held); bite.position.copy(held); bite.rotation.y = g.object.rotation.y; }
   };
 
   /** The order of Exodus 36:6, carried through the camp. His words are the verse and nothing else. */
-  let cryAt = 98; const herald = addFar(farMan, { tunic: '#efe6d2', scarf: '#7b2f25', sash: '#7b2f25' }, 71, function* cry(p): Doing {
-    p.object.position.set(30, 0, -7.5); yield until(() => now > cryAt && memory.place === 'camp'); cryAt = Infinity; record('a herald walks through the camp');
+  let cryAt = 98, crying = false; const herald = addFar(farMan, { tunic: '#efe6d2', scarf: '#7b2f25', sash: '#7b2f25' }, 71, function* cry(p): Doing {
+    p.object.position.set(30, 0, -7.5); yield until(() => now > cryAt && memory.place === 'camp' && (raid === 'grazing' || raid === 'leaving')); cryAt = Infinity; crying = true; record('a herald walks through the camp');
     yield walk(p, 13.2, -4.6, 1.3, 0.5); yield face(p, visitor.x * 0.5 + 3, visitor.z * 0.5); yield until(() => !voices.now && !talking && !chatting, 15);
     p.act = 'call'; let over = !(dist(p, visitor.x, visitor.z) < 26); if (!over) { note(memory, 'cry'); chatting = true; voices.say(line('cry'), p).then(() => { over = true; }); }
     yield () => { (Object.values(people) as Person[]).forEach(q => { if (q.distance(p.x, p.z) < 18) q.gaze = p.headAt(); }); return over; }; chatting = false; Object.values(people).forEach(q => { q.gaze = null; }); p.act = 'rest'; yield wait(1.2);
-    yield walk(p, 1, -12.5, 1.3, 0.6); yield walk(p, -14, -7, 1.3, 0.8); yield walk(p, -24, 4, 1.3, 1); yield wait(60); cryAt = now + 260;
+    yield walk(p, 1, -12.5, 1.3, 0.6); yield walk(p, -14, -7, 1.3, 0.8); yield walk(p, -24, 4, 1.3, 1); crying = false; yield until(() => cryAt < Infinity); // once each morning
   }, 30, -7.5);
 
-  const settle = () => { // where everyone is when the morning begins
-    voices.hush(); talking = null; things.reset(); memory = fresh(); shop.cover(); shop.objects.wood.visible = true; ledToStore = canGo = inspecting = false; raid = 'grazing'; owesThanks = false; raidAt = now + 58; chatting = false; cryAt = now + 98; { const h = crowd.find(c => c.person === herald); h?.mind.drop(); } bite.visible = false; Object.keys(left).forEach(k => delete left[k as Name]);
+  const settle = (again = false) => { // where everyone is when the morning begins
+    dawn = now; if (again) seed += 1; chance = random(seed); director.reset(seed, now); order = [chance() > 0.5, chance() > 0.5]; voices.hush(); talking = null; things.reset(); memory = fresh(); shop.cover(); shop.objects.wood.visible = true; ledToStore = canGo = inspecting = false; raid = 'grazing'; owesThanks = false; chatting = false; crying = false; cryAt = now + 84 + chance() * 18; { const h = crowd.find(c => c.person === herald); h?.mind.drop(); } bite.visible = false; Object.keys(left).forEach(k => delete left[k as Name]);
     people.guide.object.position.set(9.6, 0, 4.4); people.guide.object.rotation.y = 1.2; people.weaver.object.position.set(SPIN.x, 0, SPIN.z); people.weaver.object.rotation.y = 1.5; people.smith.object.position.set(STONE.x, 0, STONE.z + 0.95); people.smith.object.rotation.y = Math.PI; people.elder.object.position.set(19.2, 0, -5.4);
     things.take('coil1', 'guide'); (Object.keys(people) as Name[]).forEach(n => { people[n].act = 'rest'; people[n].gaze = null; people[n].smile = 0; people[n].stop(); }); people.guide.act = 'carry';
-    minds.guide.restart(guideDay); minds.weaver.restart(weaverDay); minds.smith.restart(smithDay); minds.elder.restart(elderDay); visitor.x = 15.4; visitor.z = 0.9; visitor.yaw = Math.PI / 2; visitor.pitch = -0.02; visitor.path = [];
+    minds.guide.restart(guideDay); minds.weaver.restart(weaverDay); minds.smith.restart(smithDay); minds.elder.restart(elderDay); if (opening === 'b') { people.guide.object.position.set(6.7, 0, -4.1); people.guide.object.rotation.y = -0.7; visitor.x = 7.5; visitor.z = 1.5; } else { visitor.x = 15.4; visitor.z = 0.9; } visitor.yaw = Math.PI / 2; visitor.pitch = -0.02; visitor.path = [];
   };
   settle();
 
@@ -288,8 +319,8 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const use = () => { const held = things.heldBy('visitor'), n = nearest(); if (held && n && !inspecting) { api.offer(); return; } if (held) { inspecting = !inspecting; tell(); return; } const th = looked(); if (th) { pick(th.id); return; } if (dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z)) { openStore(); return; } if (n) address(n); };
   const tell = () => {
     const near = talking ? who(talking) : nearest() ? who(nearest() as Name) : null, holding = things.heldBy('visitor'), quiet = !voices.now;
-    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, place: memory.place, session: mode, third };
-    const key = JSON.stringify([v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.canFeed, v.atGate, v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
+    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, wondering: director.all(), place: memory.place, session: mode, third };
+    const key = JSON.stringify([v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.canFeed, v.atGate, v.wondering.map(x => x.state).join(), v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
   };
 
   // ---- Headset and AR
@@ -332,8 +363,10 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     (['weaver', 'smith'] as Name[]).forEach(n => { const p = people[n]; if (toVisitor(p) < 2.1 && visitor.still > 0.5 && !minds[n].busy && !talking && facing(p.x, p.z, 0.5) && (!memory.met.includes(who(n)) || (left[n] ?? 0) > 20)) { metAt = now; address(n); left[n] = 0; } });
     if (!memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.7 && facing(STORE.x, STORE.z, 0.35)) { const l = seeStore(memory, ledToStore); shop.draw(); record('visitor finds the store'); if (l || !heard(memory, 'explain')) minds.guide.interrupt(explain()); }
   };
+  let ducked = false;
   const update = (dt: number) => {
     now += dt; clock.value = now; moveVisitor(dt); (['guide', 'weaver', 'smith'] as Name[]).forEach(n => { left[n] = toVisitor(people[n]) > 6 ? (left[n] ?? 0) + dt : talking === n || (left[n] ?? 0) < 20 ? 0 : left[n]; });
+    director.tick(now); if (Boolean(voices.now) !== ducked) { ducked = Boolean(voices.now); sound?.duck(ducked); }
     silence += voices.now ? 0 : dt; voices.tick(); meet();
     if (mode === 'none') { const y = EYE + Math.sin(walked * 8.7) * 0.018 * bob; if (override) { rig.position.set(0, 0, 0); camera.position.copy(override.from); camera.lookAt(override.to); } else if (third) { const f = forward(); rig.position.set(0, 0, 0); camera.position.set(visitor.x - f.x * 2.7 + f.z * -0.45, Math.max(0.4, 1.75 - visitor.pitch * 2.2), visitor.z - f.z * 2.7 + f.x * 0.45); camera.rotation.set(visitor.pitch * 0.8 - 0.05, visitor.yaw, 0, 'YXZ'); } else { rig.position.set(visitor.x, 0, visitor.z); camera.position.set(0, y, 0); camera.rotation.set(visitor.pitch, visitor.yaw, 0, 'YXZ'); } } else if (mode === 'vr') { rig.position.set(visitor.x, 0, visitor.z); rig.rotation.y = visitor.yaw; }
     camera.updateWorldMatrix(true, false); camera.getWorldPosition(eye); if (third && mode === 'none') avatar.headAt(eye); const look = camera.getWorldDirection(tmp); sound?.listen(eye.x, eye.y, eye.z, look.x, look.z);
@@ -388,13 +421,14 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   };
 
   const api: StoryEngine = {
+    noticed: what => { record(what); tell(); },
     ask: id => { const l = line(id), n = (l.who === 'herald' ? 'guide' : l.who) as Name, to = talking && (l.who === 'guide' || l.who === who(talking)) && toVisitor(people[n]) > 6 ? talking : n; if (memory.place === 'sanctuary' || toVisitor(people[n]) < 7) { if (memory.place === 'sanctuary') { voices.hush(); talking = 'guide'; people.guide.gaze = eye; people.guide.act = 'talk'; say('guide', id).then(() => { people.guide.act = 'rest'; talking = null; }); } else address(n, [id]); } else { talking = to; say(to, id).then(() => { if (talking === to) talking = null; }); } },
     question: text => { const n = (nearest() || talking || 'guide') as Name; api.ask(answer(memory, who(n), text)); },
     offer: () => { const th = things.heldBy('visitor'), n = nearest() || talking; if (!th || !n) return; inspecting = false; record(`visitor offers ${th.id} to ${n}`); const ids = offer(memory, who(n), th.id); if (!memory.met.includes(who(n))) memory.met.push(who(n)); address(n, ids); },
     putBack: () => { const th = things.heldBy('visitor'); if (!th) return; const f = forward(); if (dist(visitor, th.home[0], th.home[2]) < 4) things.put(th.id); else things.put(th.id, [visitor.x + f.x * 0.8, 0.01, visitor.z + f.z * 0.8]); inspecting = false; record(`visitor puts down ${th.id}`); tell(); },
     feed: () => { if (things.heldBy('visitor')?.id !== 'wood') return; layOnFire(); if (toVisitor(people.smith) < 5 && !minds.smith.busy) address('smith', ['s_thanks']); tell(); },
     inspect: on => { inspecting = on; tell(); }, use, addressNearest: () => { const n = nearest(); if (n) address(n); },
-    finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { const go_ = () => { settle(); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
+    finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { const go_ = () => { settle(true); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
     pause: on => { paused = on; if (on) { keys.clear(); sound?.context.suspend().catch(() => undefined); } else { last = performance.now(); if (wantSound) sound?.context.resume().catch(() => undefined); } },
     setSound: on => { wantSound = on; if (on && !sound) { sound = createSound([HEARTH.x, 0.4, HEARTH.z]); hum = sound?.whirr([SPIN.x, 1.1, SPIN.z]) || null; } sound?.setOn(on); },
     third: on => { third = on; avatar.object.visible = on; avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = visitor.yaw + Math.PI; tell(); },
@@ -402,7 +436,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     enterAR: async (overlay, size) => { const s = await begin('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'depth-sensing'], domOverlay: { root: overlay } } as XRSessionInit); setScale(size === 'life' ? 1 : 0.05); const space = await s.requestReferenceSpace('viewer'); source = (await s.requestHitTestSource?.({ space })) || null; },
     arSize: kind => setScale(kind === 'life' ? 1 : kind === 'table' ? 0.05 : scale * (kind === 'smaller' ? 0.8 : 1.25)),
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, frames: [...times] }),
-    state: () => ({ now, visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
+    state: () => ({ now, seed, opening, events: Object.fromEntries(director.all().map(x => [x.id, x.state])), visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
     manual: on => { manual = on; last = performance.now(); }, step: dt => { if (!paused) update(dt); draw(); }, sim: dt => { if (!paused) update(dt); }, look: (yaw, pitch) => { visitor.yaw = yaw; visitor.pitch = pitch; }, put: (x, z) => { visitor.x = x; visitor.z = z; visitor.path = []; }, camera: (from, to) => { override = from && to ? { from: new THREE.Vector3(...from), to: new THREE.Vector3(...to) } : null; if (!override) camera.rotation.set(0, 0, 0); }, log: () => [...events],
     lab: () => { labOn = true; voices.hush(); talking = null; const p = people.guide; things.put('coil1'); p.object.position.set(9.7, 0, 3.0); p.object.rotation.y = 0.9; p.act = 'rest'; memory.met.push('guide');
       minds.guide.restart(function* walkTest(): Doing { // the movement sequence asked for in the directive

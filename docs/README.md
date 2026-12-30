@@ -10,6 +10,8 @@
 | Genesis to Revelation, and how to add a scene | [BIBLICAL_UNIVERSE_SPEC](BIBLICAL_UNIVERSE_SPEC.md) |
 | Interface rules | [SUPER_GUI_DESIGN_SYSTEM](SUPER_GUI_DESIGN_SYSTEM.md) |
 | Devices and manual test steps | [DEVICE_COMPATIBILITY](DEVICE_COMPATIBILITY.md) |
+| Raising honest questions, and ideas for later scenes | [ANTICIPATION](ANTICIPATION.md) |
+| Making demonstration films | [CAPTURE](CAPTURE.md) |
 | Trying it with five people | [VISITOR_EVALUATION](VISITOR_EVALUATION.md) |
 | Tests | [TEST_STRATEGY](TEST_STRATEGY.md) |
 | Security, privacy, open risks | [SECURITY_AND_PRIVACY](SECURITY_AND_PRIVACY.md) |

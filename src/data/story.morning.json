@@ -94,7 +94,7 @@
  {
   "id": "decline",
   "who": "weaver",
-  "text": "Thank you. We've been asked to stop collecting.",
+  "text": "Wait! We cannot accept another offering. We've been asked to stop collecting.",
   "references": [
    "Exodus 36:6"
   ]
@@ -507,6 +507,53 @@
   "text": "An insect that lives on oak trees. Dried, and crushed. You would not think it, to look at one.",
   "question": "What makes it red?",
   "words": "red scarlet dye colour colouring insect made"
+ },
+ {
+  "id": "e_new",
+  "who": "elder",
+  "text": "But I finished it only last night."
+ },
+ {
+  "id": "e_keep",
+  "who": "weaver",
+  "text": "And it is good work. Keep it. The nights are cold."
+ },
+ {
+  "id": "e_look",
+  "who": "elder",
+  "text": "I brought nothing this time. I only came to look."
+ },
+ {
+  "id": "e_welcome",
+  "who": "weaver",
+  "text": "Then you are very welcome."
+ },
+ {
+  "id": "s_show",
+  "who": "smith",
+  "text": "Stand there. No nearer. I strike, I turn it, I strike again. When it grows hard, it goes back to the fire. Hurry, and it cracks.",
+  "question": "Can I watch you work?",
+  "words": "watch show work hammer strike how"
+ },
+ {
+  "id": "s_taught",
+  "who": "smith",
+  "text": "My father. And then Bezalel, who teaches better.",
+  "question": "Who taught you?",
+  "words": "taught teach learn father bezalel skill",
+  "references": [
+   "Exodus 35:34"
+  ]
+ },
+ {
+  "id": "q_life",
+  "who": "guide",
+  "text": "Some gave gold. Some gave an evening of spinning. I carry cord. Which of those is most like you, just now?",
+  "question": "What has this to do with me?",
+  "words": "me life today mean apply",
+  "references": [
+   "Exodus 35:22-26"
+  ]
  },
  {
   "id": "q_unknown",

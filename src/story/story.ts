@@ -1,11 +1,11 @@
 import script from '../data/story.morning.json';
 
 /** Episode One as plain rules: what each person knows, and what they would say next. No 3D here, so it can be tested. */
-export type Who = 'guide' | 'weaver' | 'smith' | 'herald';
+export type Who = 'guide' | 'weaver' | 'smith' | 'herald' | 'elder';
 export interface Line { id: string; who: Who; text: string; references?: string[]; question?: string; words?: string }
 export const lines = script as Line[];
 export const line = (id: string): Line => { const l = lines.find(x => x.id === id); if (!l) throw new Error(`No line ${id}`); return l; };
-export const NAME: Record<Who, string> = { guide: 'Hanan, helper', weaver: 'Adah, craftswoman', smith: 'Shemer, metalworker', herald: 'A voice in the camp' };
+export const NAME: Record<Who, string> = { guide: 'Hanan, helper', weaver: 'Adah, craftswoman', smith: 'Shemer, metalworker', herald: 'A voice in the camp', elder: 'The older woman' };
 
 export interface Memory { met: Who[]; said: string[]; seenStore: boolean; declined: number; place: 'camp' | 'sanctuary'; goat: null | 'visitor' | 'weaver'; fed: boolean }
 /** Lasts for this visit only. It is never saved or sent. */
@@ -52,8 +52,8 @@ export const answer = (m: Memory, who: Who, question: string): string => {
 /** At most three things worth asking now. They change with what the visitor has seen and heard. */
 export const suggest = (m: Memory, who: Who): Line[] => {
   const order = who === 'weaver' ? ['spinning', 'show', 'dye', m.declined ? 'told' : 'colours', 'colours', 'told', 'w_name', 'w_hanan', 'explain', 'q_who']
-    : who === 'smith' ? [m.fed ? 's_doing' : 's_help', 's_doing', 'q_leads', 'q_true']
-      : m.place === 'sanctuary' ? ['q_jesus', 'next', 'q_pray', 'q_give', 'written', 'q_true']
+    : who === 'smith' ? [m.fed ? 's_doing' : 's_help', 's_show', 's_doing', 's_taught', 'q_leads', 'q_true']
+      : m.place === 'sanctuary' ? ['q_jesus', 'q_life', 'next', 'q_pray', 'q_give', 'written', 'q_true']
         : m.declined || m.seenStore ? ['explain', 'written', 'building', 'q_give', 'q_moses', ...(m.met.includes('weaver') ? ['g_adah'] : []), 'q_true'] : ['cord', 'building', 'q_leads', 'q_who', 'q_true'];
   return [...new Set(order)].filter(id => !heard(m, id)).slice(0, 3).map(line);
 };

@@ -17,7 +17,7 @@
 "w_hello": "Peace to you. Look around, if you like.",
 "w_behind": "Oh! You walk quietly.",
 "side": "Hold those side by side. See how the twist catches the light?",
-"decline": "Thank you. We've been asked to stop collecting.",
+"decline": "Wait! We cannot accept another offering. We've been asked to stop collecting.",
 "decline2": "I know. A workshop that says no. Come, and I will show you why.",
 "reveal": "There. Blue, purple and scarlet. People kept bringing it, morning after morning.",
 "spinning": "Spinning. I draw out the fibres, and the spindle twists them into thread.",
@@ -73,5 +73,12 @@
 "still": "Still no, and still with thanks. We have been told to stop, and there is enough.",
 "show": "Watch my hands. I draw the fibres out thin. The spindle turns, and the twist holds them together. Then I wind it on, and begin again.",
 "dye": "An insect that lives on oak trees. Dried, and crushed. You would not think it, to look at one.",
+"e_new": "But I finished it only last night.",
+"e_keep": "And it is good work. Keep it. The nights are cold.",
+"e_look": "I brought nothing this time. I only came to look.",
+"e_welcome": "Then you are very welcome.",
+"s_show": "Stand there. No nearer. I strike, I turn it, I strike again. When it grows hard, it goes back to the fire. Hurry, and it cracks.",
+"s_taught": "My father. And then Bezalel, who teaches better.",
+"q_life": "Some gave gold. Some gave an evening of spinning. I carry cord. Which of those is most like you, just now?",
 "q_unknown": "I do not have an answer to that. Search the Scriptures, and ask someone you trust. I would rather say so than guess."
 }
