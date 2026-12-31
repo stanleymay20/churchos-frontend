@@ -4,6 +4,28 @@ const fs = require('fs');
 const path = require('path');
 const dir = path.join(path.dirname(require.resolve('world-english-bible/package.json')), 'json');
 const PASSAGES = [
+  // Biographical scenes for the conversation reader.
+  ['Genesis', 42, 21, 24], ['Genesis', 45, 1, 8], ['Genesis', 50, 15, 21],
+  ['1 Samuel', 18, 6, 12], ['1 Samuel', 24, 4, 22], ['Matthew', 18, 21, 22],
+  ['Matthew', 14, 28, 31], ['Matthew', 26, 31, 35], ['Luke', 22, 54, 62],
+  ['John', 21, 9, 19], ['Acts', 9, 1, 6], ['Acts', 9, 17, 20],
+  ['1 Timothy', 1, 12, 16], ['Romans', 12, 17, 21], ['2 Corinthians', 11, 24, 28],
+  ['Exodus', 4, 10, 14], ['Exodus', 5, 20, 23],
+  // Passages for the life questions and follow-ups.
+  ['Psalms', 13, 1, 6], ['Romans', 8, 26, 26], ['1 Corinthians', 15, 3, 8], ['Romans', 5, 8, 8],
+  ['1 Corinthians', 15, 14, 17], ['John', 11, 32, 36], ['Romans', 12, 15, 15], ['Psalms', 34, 18, 18],
+  ['Psalms', 56, 3, 4], ['Philippians', 4, 6, 7], ['1 Peter', 5, 7, 7], ['Mark', 9, 23, 24],
+  ['John', 20, 24, 29], ['1 John', 1, 8, 9], ['Romans', 8, 1, 1], ['Ephesians', 4, 31, 32],
+  ['Romans', 12, 17, 19], ['Matthew', 19, 3, 9], ['1 Corinthians', 7, 12, 15], ['Genesis', 2, 24, 24],
+  ['1 Corinthians', 13, 4, 7], ['Colossians', 3, 19, 19], ['James', 1, 19, 20], ['Ephesians', 4, 26, 27],
+  ['Romans', 12, 17, 19], ['Proverbs', 17, 17, 17], ['Galatians', 6, 2, 2], ['Hebrews', 10, 24, 25],
+  ['James', 1, 5, 5], ['Proverbs', 15, 22, 22], ['1 Timothy', 6, 9, 10], ['1 Timothy', 6, 17, 19],
+  ['Proverbs', 19, 17, 17], ['2 Corinthians', 9, 6, 8], ['Deuteronomy', 14, 28, 29], ['Proverbs', 11, 1, 1],
+  ['James', 5, 4, 4], ['Micah', 6, 8, 8], ['Isaiah', 1, 17, 17], ['John', 9, 1, 3],
+  ['Psalms', 13, 1, 6], ['Matthew', 6, 5, 13], ['Romans', 8, 26, 26], ['Matthew', 5, 43, 45],
+  ['Romans', 12, 17, 19], ['Matthew', 22, 37, 40], ['1 Corinthians', 13, 4, 7], ['Luke', 10, 33, 37],
+  ['Proverbs', 12, 22, 22], ['Ephesians', 4, 25, 25], ['Ephesians', 4, 29, 29], ['Hebrews', 4, 15, 16],
+  ['1 Corinthians', 10, 13, 13], ['Ephesians', 2, 8, 10], ['James', 2, 14, 17],
   ['Exodus', 7, 3, 5], ['Exodus', 8, 15, 15], ['Exodus', 9, 12, 12], ['Exodus', 10, 1, 2],
   ['Exodus', 3, 7, 10], ['Exodus', 5, 1, 9], ['Exodus', 5, 15, 19], ['John', 6, 31, 35], ['Deuteronomy', 8, 2, 3],
   ['Genesis', 14, 18, 20], ['Exodus', 16, 1, 36], ['Matthew', 6, 11, 11], ['Numbers', 11, 7, 9], ['Exodus', 19, 5, 6], ['Exodus', 12, 35, 36], ['Exodus', 24, 16, 18], ['Exodus', 25, 1, 24], ['Exodus', 25, 30, 36],

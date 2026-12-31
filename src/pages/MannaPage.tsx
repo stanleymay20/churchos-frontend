@@ -4,7 +4,7 @@ import { VisitControls, CheckSpeech, Reply } from '../components/VisitControls';
 import type { AudioStatus } from '../people/speech';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowLeft, Menu, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Menu, Mic, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { SceneButton as Button } from '../components/SceneButton';
 import { Scripture } from '../components/Scripture';
@@ -62,7 +62,7 @@ const MannaPage: React.FC = () => {
           {!sheet && !paused && !asking && <Button wide onClick={() => {
             const who = view.neighbour ? 'neighbour' : view.near || view.caption?.who || 'noa';
             e?.stop(); e?.endTalk(); setProof(null); setSpeaker(who);
-          }}>Ask a character</Button>}
+          }}><span className="flex items-center gap-2"><Mic aria-hidden="true" size={17}/>Ask a character</span></Button>}
           {view.neighbour && <Reply engine={e} exchange={view.neighbour} />}
           <div aria-live="polite" className="w-full max-w-2xl text-center">{captions && view.caption && <p className="inline-block rounded-xl bg-ink/80 px-4 py-2 text-lg leading-snug"><span className="mr-2 text-base text-scroll-300">{NAME[view.caption.who]}</span>{view.caption.text}</p>}</div>
           {!view.neighbour && !asking && <div className="visit-actions flex max-w-2xl flex-wrap justify-center gap-2">
@@ -76,7 +76,7 @@ const MannaPage: React.FC = () => {
         {paused && !sheet && <div className="absolute inset-0 grid place-items-center bg-ink/50"><button type="button" className="btn px-8 text-xl" onClick={() => setPaused(false)}>Continue</button></div>}
         {note && <p role="status" className="hud absolute left-1/2 top-20 -translate-x-1/2 px-4 py-2 text-scroll-300">{note}</p>}
       </>}
-      {speaker && <Conversation initial={speaker} day={view.day} close={() => { setSpeaker(null); host.current?.focus({preventScroll: true}); }} />}
+      {speaker && <Conversation sound={sound} initial={speaker} day={view.day} close={() => { setSpeaker(null); host.current?.focus({preventScroll: true}); }} />}
       {fade && <div role="status" className="absolute inset-0 z-10 grid animate-[appear_.7s_ease_both] place-items-center bg-ink p-8 text-center font-scroll text-2xl">{fade}</div>}
       {sheet && <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-0 z-20 overflow-y-auto bg-ink/95 p-5 sm:p-10"><div className="mx-auto max-w-2xl">
         <div className="flex justify-between">{sheet !== 'menu' ? <button type="button" className="btn-quiet" onClick={() => setSheet('menu')}><ArrowLeft className="h-5 w-5" aria-hidden /> Menu</button> : <span />}<button ref={closer} type="button" className="btn-quiet px-3" aria-label="Back to the camp" onClick={() => setSheet(null)}><X className="h-5 w-5" aria-hidden /></button></div>

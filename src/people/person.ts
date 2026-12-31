@@ -27,7 +27,7 @@ export const unpack = async (path: string) => {
   if (new Uint8Array(data)[0] === 0x1f) data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return data;
 };
-export const loadBody = async (name: string, full: boolean, t: Textures): Promise<Body> => {
+export const loadBody = async (name: string, full: boolean, t: Pick<Textures, 'linenColor' | 'linenNormal'>): Promise<Body> => {
   const { scene } = await new GLTFLoader().parseAsync(await unpack(`/models/${name}${full ? '' : '-far'}.glb.gz`), '');
   const cloth = { normal: tiled(t.linenNormal, 1, 1), map: tiled(t.linenColor, 1, 1) };
   scene.traverse(o => {

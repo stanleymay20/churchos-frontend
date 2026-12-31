@@ -4,7 +4,7 @@ Top item first. Move finished work to the handover, not here.
 
 Before expanding the episodes, follow the iPhone retest in DEVICE_COMPATIBILITY on the separate preview. Check audibility and controls on a physical device.
 
-For the next character rehearsal, follow [Questions in the camp](CHARACTER_QUESTIONS.md). Keep the text trial available while testing embodied answers.
+For the next character rehearsal, follow [Questions in the camp](CHARACTER_QUESTIONS.md). Verify real microphone capture and audible replies, then bring one exchange from the portrait into the moving camp. Keep typing available.
 
 1. **The Bread of the Morning, second pass.** It can be played from start to finish. Still wanted: AR, third person, quail in the evening (16:13), children who play, household sizes and measured shares beyond the visual variation in scoop counts, a study at four levels like Episode One, a physical phone check of the new chapter film, and a review of the wording. Try it on a phone first.
 2. Move the workshop onto `src/xr/explore.ts`, the shared walker that the manna scene uses, so that movement is written once. Add AR and third person to it. Existing tests must keep passing.

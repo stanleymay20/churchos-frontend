@@ -74,3 +74,10 @@ stick. Use the panel buttons. Is it comfortable after three minutes? Stop at onc
 2. Follow a neighbour. Check a pause, the transfer to the bowl, the walk to a tent and the release onto the ground. Speak during a scoop, then end the conversation and check that work resumes. Turn quickly with your own basket and try Stop. Record any drifting or lost sound.
 3. At the next morning check a fresh start. On the Sabbath there should be no pickup. Replaying should clear the old bowls.
 4. In the chapter movie seek to 00:41, pause during the lift and replay. Compare 01:40 and 02:11. Verify that a search on bare ground creates no food. Check captions and speech on the physical phone.
+
+## Voice questions on a real phone
+
+1. Open the secure preview in Safari. Enter the interactive manna scene. Choose **Ask a character**, select **Joseph** and tap the microphone. Check that the explanation appears before any permission prompt. Decline access and verify that typing still works.
+2. With permission, ask “How did you forgive your brothers?” Check the transcript, correct a word, enable **Speak the reply aloud** and tap **Ask**. Listen through the phone speaker and headphones. Check that only the actor’s line plays. Stop the voice, play **Hear study guide** and check Genesis 50. Try **Why?** and **Ask King Saul**. Check that the portrait changes without the camp advancing.
+3. Speak “Read John chapter three verse sixteen”. Test silence, cancellation, a rejected local speech pack, switching apps and ending the conversation while listening or speaking. Verify the microphone indicator clears, playback stops and no late reply appears when you return.
+4. Repeat in portrait and landscape with the keyboard open. Compare loading time and heat after switching speakers ten times. Record device, browser, language, playback route and outcome. Keep private questions out of reports.

@@ -11,7 +11,10 @@ test('every suggested exchange and follow-up has checked sources for every speak
       first.refs.forEach(ref => expect(plainText(ref)).toBeTruthy());
       const more = answer(who, 'But why?', 5, first.topic);
       expect(more.note).not.toBe(first.note);
-      expect(more.line).toBeUndefined();
+      if (first.topic?.startsWith('voice/')) {
+        expect(more.line).toBeTruthy();
+        expect(more.line).not.toBe(first.line);
+      } else expect(more.line).toBeUndefined();
       expect(more.topic).toBe(first.topic);
       expect(answer(who, first.follow!, 5).line).toBeTruthy();
     }
@@ -48,4 +51,22 @@ test('reference and keyword lookup preserve the exact text and never fill gaps',
   expect(lookup(idx,'John 3:16')).toEqual([]);
   expect(lookup(idx,'Sabbath day')[0].reference).toBe('Exodus 16:23');
   expect(lookup(idx,'What is it?')).toEqual([]);
+});
+
+test('one question invites distinct recollections and a change of time changes the answer', () => {
+  const people: Speaker[] = ['joseph','david','saul','saulLater','peterEarly','peter','paul'];
+  const replies = people.map(who => answer(who,'What should I do when someone hurts me?', 5));
+  expect(replies.every(a => a.topic === 'voice/harm')).toBe(true);
+  expect(new Set(replies.map(a => a.line)).size).toBe(people.length);
+  expect(answer('peterEarly','Why did you deny knowing Jesus?',5).line).toBeUndefined();
+  expect(answer('peter','Why did you deny knowing Jesus?',5).line).toContain('rooster');
+  expect(answer('saul','Did David spare you in the cave?',5).line).toBeUndefined();
+  expect(answer('saulLater','Did David spare you in the cave?',5).line).toContain('cave');
+  expect(answer('moses','What if I feel inadequate?',5).refs).toContain('Exodus 4:10-14');
+  for (const w of people) {
+    expect(answer(w,'Why did Judas betray Jesus?',5).line).toBeUndefined();
+    expect(answer(w,'Prophesy about my fear',5).line).toBeUndefined();
+    expect(answer(w,'What is manna?',5).line).toBeUndefined();
+    expect(answer(w,'What if I’m being abused?',5).line).toBeUndefined();
+  }
 });

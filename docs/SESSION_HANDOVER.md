@@ -2,7 +2,7 @@
 
 **31 December 2026 · Ask a character**
 
-On the phone preview branch enter the manna episode and choose **Ask a character**. Compare Moses and Pharaoh, ask why, open the supporting passage and try John 3:16. See [the scope and rehearsal](CHARACTER_QUESTIONS.md). The prototype is a scripted, paused dialogue with local Bible search. It has no new 3D actors, speech recognition or live AI. Expert review and physical phone checks remain open. Check CI on the latest commit before continuing.
+The phone preview now has opt-in English dictation, editable transcripts, spoken verse lookup, device narration and 3D portraits in the paused manna dialogue. Try Joseph on forgiveness, compare Saul, and meet Peter on both sides of the denial. See [Questions in the camp](CHARACTER_QUESTIONS.md). Matching is scripted. Review on a physical phone, expert review and open-ended questions beyond the authored material remain outstanding. Check the CI result against the current commit.
 
 **31 December 2026 · Gathering manna by hand**
 

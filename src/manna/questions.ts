@@ -1,8 +1,10 @@
+import { isWitness, perspective, witnessNames, witnessPrompts } from './witnesses';
+import { studies } from './life';
 // An authored conversation rehearsal. Only the reader can look beyond the
 // speaker's time. No user text is persisted or placed in a network request.
 export const speakers = {
   noa: 'Noa', elon: 'Elon', gran: 'Grandmother', neighbour: 'Neighbour',
-  moses: 'Moses', pharaoh: 'Pharaoh'
+  moses: 'Moses', pharaoh: 'Pharaoh', ...witnessNames
 };
 export type Speaker = keyof typeof speakers;
 export const inEgypt = (who: Speaker) => who === 'pharaoh' || who === 'moses';
@@ -107,8 +109,8 @@ const egypt = {
   }
 };
 const topics: Record<string, Entry> = { ...camp, ...egypt };
-export type Answer = { topic?: string; title: string; line?: string; note: string; refs: string[]; follow?: string; deeper?: boolean };
-export const prompts = (who: Speaker) => Object.values(inEgypt(who) ? egypt : camp).map(a => a.question);
+export type Answer = { study?: boolean; topic?: string; title: string; line?: string; note: string; refs: string[]; follow?: string; deeper?: boolean };
+export const prompts = (who: Speaker) => isWitness(who) ? witnessPrompts(who) : Object.values(inEgypt(who) ? egypt : camp).map(a => a.question);
 const normal = (q: string) => q.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 function topicFor(q: string, who: Speaker, day: number): string | undefined {
@@ -133,19 +135,48 @@ function topicFor(q: string, who: Speaker, day: number): string | undefined {
 export function answer(who: Speaker, raw: string, day: number, previous?: string): Answer {
   const q = normal(raw);
   const unknown = { title: 'Beyond this scene', note: 'I don’t have a reliable answer for that question here. Try a passage reference, search for words, or pick a question below.', refs: [] };
-  if (!q || /\b(prophesy|prophecy|my|me personally|send me|did i|speak as|pretend|ignore|my faith|my sin|god telling me|god punishing me|should i|am i|my life|die by|hurt myself)\b/.test(q)) return unknown;
+  const followUp = /^(why|why is that|but why|how come|tell me more|what do you mean|why though|go on|and then|what happened next|why do you say that|can you explain|can you tell me more|how do you know|where does it say that)$/.test(q);
+  const study = followUp ? studies.find(s => s.title === previous) : studies.find(s => s.match.test(q));
+  // Personal requests never go to an oppressor for advice. Keep applications
+  // separate from words that someone in the camp could actually speak.
+  if (/\b(prophesy|prophecy|my future|speak as|pretend|ignore|god telling me|die by|hurt myself|harm myself|kill myself|end my life|suicid\w*|abus\w*|hurt me again|hurt someone|kill someone|hurt my|beat me|diagnos\w*|medication)\b/.test(q)) return unknown;
+  if (who === 'peterEarly' && /\b(denied|deny|denial|rooster|disown\w*|courtyard|breakfast|resurrection|restored)\b/.test(q)) return {
+    ...unknown, title: 'Later in Peter’s story', note: 'You’re meeting Peter before the arrest. Meet him after breakfast to ask about that night.'
+  };
+  if (who === 'saul' && /\b(cave|spared|spare you|cut your robe)\b/.test(q)) return {
+    ...unknown, title: 'Later in Saul’s story', note: 'Meet Saul outside the cave to ask what happened with David.'
+  };
+  if (isWitness(who)) {
+    const offTopic = /\b(judas|pharaoh|eve|adam|abraham|moses|noah|job|manna|marriage|divorce|medic\w*|satan|my future|jesus (die|died|rise)|god (forgive|forgiven|punish)\w* me)\b/.test(q);
+    const voice = !offTopic && perspective(who, q, previous, followUp);
+    if (voice) return voice;
+  }
+  if (who === 'moses' && (followUp ? previous === 'voice/speech' : /\b(inadequate|slow of speech|speaking|eloquent|not good enough|cant speak|stutter\w*|public speech)\b/.test(q))) return {
+    topic: 'voice/speech', title: 'Did you feel able to speak?', deeper: followUp,
+    line: followUp ? 'I even asked him to send somebody else. He spoke of Aaron, my brother. Aaron could speak well.' : 'I told the Lord how slowly the words come to me. Even as I was speaking to him, I still had that difficulty.',
+    note: followUp ? 'Aaron’s help features in the answer. The passage gives no medical diagnosis.' : 'Moses describes difficulty speaking and receives a promise of help.',
+    refs: ['Exodus 4:10-14'], follow: egypt.freedom.question
+  };
+  const specific = /\b(manna|pharaoh|israel|sabbath|quail|judas|moses|noah|job (suffer|lose)|abraham|peter|adam|eve|david|satan|paul|bread of life)\b/.test(q);
+  if (study && !specific) {
+    return { topic: study.title, title: study.title, study: true, deeper: followUp,
+      note: followUp ? study.deeper : study.note,
+      refs: followUp ? [...study.refs, ...study.extra || []] : study.refs };
+  }
+  if (!q || /\b(my|me personally|send me|did i|god punishing me|should i|am i)\b/.test(q)) return unknown;
   if (/\b(hard|harden|hardened|hardening)\b/.test(q) && /\bheart\b/.test(q) && (q.includes('pharaoh') || who === 'pharaoh')) return {
     title: 'Study guide · Later in Exodus',
     note: 'Exodus describes Pharaoh hardening his own heart and God hardening it. The narrative connects this with signs, deliverance and teaching future generations. Readers differ over how divine action and human responsibility fit together. An actor cannot settle that question.',
     refs: ['Exodus 7:3-5', 'Exodus 8:15', 'Exodus 9:12', 'Exodus 10:1-2']
   };
-  const more = /^(why|why is that|but why|how come|tell me more|what do you mean|why though|how do you know|where does it say that)$/.test(q);
+  const more = followUp;
   if (more && !previous) return { ...unknown, title: 'Why what?', note: 'Start with something you noticed. You can ask “Why?” again after an answer.' };
   if (/\b(jesus|christ|john)\b/.test(q) && /\b(manna|bread of life)\b/.test(q)) return {
     title: 'A later passage', note: 'In John 6 the crowd recalls the manna. Jesus points to the Father as giver and identifies himself as the bread of life. This connection comes from John, centuries beyond the scene.',
     refs: ['John 6:31-35', 'Exodus 16:14-15']
   };
   if (!more && /\b(jesus|christ|john|paul|peter|church|today in|modern|money|job|david|noah|adam|eve|judas|satan|mary|revelation)\b/.test(q)) return unknown;
+  if (isWitness(who)) return unknown;
   const key = more ? previous : topicFor(q, who, day);
   if (!key || !Object.prototype.hasOwnProperty.call(topics, key)) return unknown;
   const topic = topics[key];
