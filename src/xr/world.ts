@@ -96,11 +96,11 @@ export const tentShape = (w: number, d: number, peak: number) => {
 
 /** Land, mountain, camp and cloud, in metres. All of it is artistic.
  *  `clear` keeps the middle free of tents for whatever stands there. */
-export const buildSetting = (t: Textures, heights: Int16Array, detail: 'full' | 'light', kit: ReturnType<typeof makeKit>, cloudOver = true) => {
+export const buildSetting = (t: Textures, heights: Int16Array, detail: 'full' | 'light', kit: ReturnType<typeof makeKit>, cloudOver = true, /** Changes the height of the land, for places without the mountain. */ shape: (h: number) => number = h => h) => {
   const { at, merged, wood } = kit, setting = new THREE.Group(), r = rng(7);
   // ---- Setting, in metres. All of it is artistic.
   const { cells, size } = TERRAIN, land = new THREE.PlaneGeometry(size, size, cells - 1, cells - 1).rotateX(-Math.PI / 2), lp = land.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < lp.count; i++) lp.setY(i, heights[i] / 64 - 0.02);
+  for (let i = 0; i < lp.count; i++) lp.setY(i, shape(heights[i] / 64) - 0.02);
   land.computeVertexNormals();
   const ground = new THREE.MeshStandardMaterial({ map: t.terrainColor, roughness: 1 });
   ground.onBeforeCompile = shader => {
@@ -119,7 +119,7 @@ export const buildSetting = (t: Textures, heights: Int16Array, detail: 'full' | 
         vec3 wn = normalize(gn + vec3(dn.x, 0., -dn.y) * mix(.75, .55, far)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`);
   };
   const terrain = new THREE.Mesh(land, ground); terrain.receiveShadow = true; setting.add(terrain);
-  const heightAt = (x: number, z: number) => { const i = Math.round((x / size + 0.5) * (cells - 1)), j = Math.round((z / size + 0.5) * (cells - 1)); return heights[Math.min(cells - 1, Math.max(0, j)) * cells + Math.min(cells - 1, Math.max(0, i))] / 64; };
+  const heightAt = (x: number, z: number) => { const i = Math.round((x / size + 0.5) * (cells - 1)), j = Math.round((z / size + 0.5) * (cells - 1)); return shape(heights[Math.min(cells - 1, Math.max(0, j)) * cells + Math.min(cells - 1, Math.max(0, i))] / 64); };
 
   const tents: THREE.BufferGeometry[] = [], poles: THREE.BufferGeometry[] = [], wanted = detail === 'full' ? 170 : 90;
   for (let tries = 0; tents.length < wanted && tries < 4000; tries++) {

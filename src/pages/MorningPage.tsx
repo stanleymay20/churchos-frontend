@@ -5,6 +5,7 @@ import { Scripture } from '../components/Scripture';
 import type { StoryEngine, View } from '../story/engine';
 import { EvidenceCard, EvidenceList } from '../components/EvidenceCard';
 import { forThing } from '../evidence/evidence';
+import { SceneButton as Button } from '../components/SceneButton';
 import { Wondering } from '../components/Wondering';
 import { characters } from '../story/characters';
 import { NAME } from '../story/story';
@@ -13,10 +14,6 @@ declare global { interface Window { __story?: StoryEngine } }
 const EMPTY: View = { caption: null, near: null, ask: [], holding: null, inspecting: false, canOffer: null, look: null, canOpen: false, canGo: false, canFeed: false, atGate: false, wondering: [], place: 'camp', session: 'none', third: false };
 const REFLECT = ['What ability has God given you that could serve someone else?', 'Whose contribution have you overlooked?', 'How can a community practise generosity without pressure?', 'How can you serve without expecting to be noticed?', 'How should a leader respond when people have already given enough?', 'What does it mean to draw near to God?', 'How could you encourage someone this week?'];
 type Sheet = null | 'wonder' | 'evidence' | 'people' | 'menu' | 'help' | 'scripture' | 'reflect' | 'study';
-
-const Button: React.FC<{ onClick(): void; label?: string; children: React.ReactNode; wide?: boolean; pressed?: boolean }> = ({ onClick, label, children, wide, pressed }) => (
-  <button type="button" onClick={onClick} aria-label={label} aria-pressed={pressed} className={`hud pointer-events-auto min-h-[44px] ${wide ? 'px-4 py-2 font-semibold' : 'grid h-11 w-11 shrink-0 place-items-center'}`}>{children}</button>
-);
 
 const MorningPage: React.FC = () => {
   const host = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null), engine = useRef<StoryEngine | null>(null), closer = useRef<HTMLButtonElement>(null);
