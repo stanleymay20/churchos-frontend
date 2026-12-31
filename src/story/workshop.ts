@@ -110,13 +110,15 @@ export const buildWorkshop = (t: Textures, kit: ReturnType<typeof makeKit>, tent
   thing('mirror', g => { add(g, new THREE.CylinderGeometry(0.095, 0.095, 0.008, 40), new THREE.MeshStandardMaterial({ color: '#d59a55', metalness: 1, roughness: 0.16 }), 0, 0.012, 0); add(g, new THREE.CylinderGeometry(0.011, 0.014, 0.13, 10).rotateX(Math.PI / 2), bronze, 0, 0.012, 0.155); });
   thing('board', g => { add(g, block(0.34, 0.05, 0.12, 0.004), pale, 0, 0.026, 0); });
   thing('linen', g => { fold(0.26, 0.2, 4).forEach(x => add(g, x, linen)); }); thing('goat', g => { fold(0.28, 0.21, 3).forEach(x => add(g, x, goat)); });
-  thing('hammer', g => { add(g, new THREE.CylinderGeometry(0.014, 0.017, 0.3, 9).rotateX(Math.PI / 2), wood, 0, 0.03, 0.06); add(g, new THREE.CylinderGeometry(0.03, 0.033, 0.11, 12).rotateZ(Math.PI / 2), bronze, 0, 0.03, -0.09); });
+  // A stone held in the hand, not a hammer with a handle: see the evidence entry
+  const cobble = () => { const c = new THREE.IcosahedronGeometry(0.05, 4), q = c.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + Math.sin(x * 61 + y * 23) * 0.035 + Math.sin(z * 47 - x * 31) * 0.03; q.setXYZ(i, x * k * 0.92, Math.max(-0.043, y * k * 1.12), z * k * 0.86); } c.computeVertexNormals(); return c; }, pebble = new THREE.MeshStandardMaterial({ color: '#8f8a82', normalMap: t.rockNormal, roughness: 0.75 });
+  thing('hammer', g => { add(g, cobble(), pebble, 0, 0.042, 0); });
   const coil = (g: THREE.Group) => { for (let i = 0; i < 6; i++) add(g, new THREE.TorusGeometry(0.15 + (i % 2) * 0.012, 0.0125, 7, 34).rotateX(Math.PI / 2), cordStuff, (i % 3) * 0.004, 0.014 + i * 0.022, (i % 2) * 0.006); [0, 2.1, 4.2].forEach(a => add(g, new THREE.TorusGeometry(0.075, 0.009, 6, 16).scale(0.42, 1, 1).rotateY(-a), cordStuff, Math.cos(a) * 0.155, 0.07, Math.sin(a) * 0.155)); };
   ['coil1', 'coil2', 'coil3'].forEach(id => thing(id, coil));
   thing('wood', g => { for (let i = 0; i < 6; i++) add(g, new THREE.CylinderGeometry(0.03 + r() * 0.012, 0.035 + r() * 0.012, 0.62, 7).rotateZ(Math.PI / 2), wood, 0, 0.035 + Math.floor(i / 3) * 0.06, -0.07 + (i % 3) * 0.07); });
   thing('bundle', g => { add(g, twist.clone().scale(1.5, 1.5, 1.5), dye.purple, 0, 0.04, 0); add(g, twist.clone().scale(1.5, 1.5, 1.5).rotateY(0.6), dye.blue, 0, 0.09, 0); });
   const spinning = new THREE.Group(); whorl(spinning); group.add(spinning); const thread = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: '#c22a30' })); thread.frustumCulled = false; group.add(thread);
-  const tool = new THREE.Group(); add(tool, new THREE.CylinderGeometry(0.014, 0.017, 0.32, 9).rotateX(Math.PI / 2), wood, 0, 0, -0.1); add(tool, new THREE.CylinderGeometry(0.032, 0.035, 0.12, 12), bronze, 0, 0, -0.25); group.add(tool);
+  const tool = new THREE.Group(); add(tool, cobble(), pebble); group.add(tool);
   let open = 0, target = 0, heat = 1;
   return {
     group, objects, spinning, thread, tool, veil,

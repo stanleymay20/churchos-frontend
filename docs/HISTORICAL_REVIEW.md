@@ -31,13 +31,13 @@ Written on 30 December 2026 by the developer (an AI model), from published paper
 ## The manna scene
 
 - Set in the wilderness of Sin, before Sinai (Exodus 16:1). No great mountain and no tabernacle.
-- The people of the tent have the same faces and clothing patterns as the workshop, in other colours. The same doubts about clothing apply.
+- The people of the tent have their own faces, but the same clothing patterns as the workshop, in other colours. The same doubts about clothing apply.
 - What manna was is debated. The scene shows what the text describes, and says that the comparison with insect sugar is disputed.
 - The cup holds a little over two litres, a common estimate for an omer. The jar, mats, beds and layout are ours.
 
 ## Still open, for a specialist
 
-1. **The metalworker's hammer has a handle.** We found no firm source for that in this period. It may need to be a stone held in the hand.
+1. **The metalworker's hammer stone.** The handled hammer was removed on 31 December 2026. A tomb carving of about 2300 BCE shows metal beaten with stones held in the hand (James 1972). That is a thousand years too early to settle the question. Is a hand-held stone right for Sinai?
 2. Clothing and head coverings are plain and plausible, but no single find supports them.
 3. The date of the exodus and the place of Mount Sinai are debated. The scene is a generic Sinai valley and claims neither.
 4. The gate's pattern. The text gives colours, not a design.

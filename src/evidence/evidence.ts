@@ -14,6 +14,7 @@ export const sources: Record<string, Source> = {
   purple: { title: 'Early evidence of royal purple dyed textile from Timna Valley (Israel)', by: 'N. Sukenik and others, PLOS ONE 16(1), e0245897', year: 2021, link: 'https://doi.org/10.1371/journal.pone.0245897', period: 'Early Iron Age, about 1000 BCE', place: 'Timna Valley', dating: 'Radiocarbon' },
   madder: { title: 'Early evidence (late 2nd millennium BCE) of plant-based dyeing of textiles from Timna, Israel', by: 'N. Sukenik and others, PLOS ONE 12(6), e0179014', year: 2017, link: 'https://doi.org/10.1371/journal.pone.0179014', period: '13th to 10th centuries BCE', place: 'Timna Valley', dating: 'Radiocarbon' },
   yarn: { title: 'The Unwound Yarn: Birth and Development of Textile Tools Between Levant and Egypt', by: 'C. Spinazzi-Lucchesi, Edizioni Ca’ Foscari', year: 2018, link: 'https://edizionicafoscari.unive.it/media/pdf/books/978-88-6969-251-2/978-88-6969-251-2-ch-07_20dXpUw.pdf', period: 'Neolithic to first millennium BCE', place: 'Egypt and the Levant' },
+  mereruka: { title: 'Gold Technology in Ancient Egypt', by: 'T. G. H. James, Gold Bulletin 5', year: 1972, link: 'https://doi.org/10.1007/BF03215160', period: 'Old Kingdom, about 2300 BCE', place: 'Tomb of Mereruka, Saqqara, Egypt' },
   meketre: { title: 'Model of a weaving workshop from the tomb of Meketre', by: 'Egyptian Museum, Cairo', year: 1920, link: 'https://mk-tomb-models.net/FILES/194.html', museum: 'JE 46723', period: 'Middle Kingdom, about 2000 BCE', place: 'Thebes, Egypt' },
 };
 const OWN = 'Made for ChurchOS. No museum picture or model was copied.';
@@ -56,9 +57,10 @@ export const evidence: Evidence[] = [
     { kind: 'scripture', text: 'Skilled women spun it, and eleven curtains of it covered the tabernacle.', references: ['Exodus 35:26', 'Exodus 26:7'] },
     { kind: 'comparative', text: 'A small part of the textiles from the Timna copper camps was goat hair.', source: 'madder' },
     { kind: 'inference', text: 'The dark tents of the camp follow tents that desert families still weave.' }] },
-  { id: 'hammer', name: 'Hammer', made: 'A bronze head on a wooden handle.', strength: 'weak', licence: OWN, review: 'not reviewed by a specialist', points: [
-    { kind: 'scripture', text: 'Bezalel worked in gold, silver and bronze. No hammer is described.', references: ['Exodus 35:32'] },
-    { kind: 'disputed', text: 'We have not confirmed that metalworkers of this period used a hammer with a handle. It may have been a stone held in the hand. A specialist should decide.' }] },
+  { id: 'hammer', name: 'Hammer stone', made: 'A smooth hard stone, held in the hand.', strength: 'moderate', licence: OWN, review: 'not reviewed by a specialist', points: [
+    { kind: 'scripture', text: 'Bezalel worked in gold, silver and bronze. No tool is described.', references: ['Exodus 35:32'] },
+    { kind: 'comparative', text: 'A tomb carving at Saqqara in Egypt shows metal beaten into sheet with stones held in the hand. It is about a thousand years older than the dates usually proposed for the exodus.', source: 'mereruka' },
+    { kind: 'disputed', text: 'We have not found a handled metalworker’s hammer from Egypt or Sinai in this period, so the smith here has none. A specialist should check this.' }] },
   { id: 'manna', name: 'What lay on the ground', made: 'The text does not say what it was made of. The people asked the same.', strength: 'strong', licence: OWN, review: 'not reviewed by a specialist', points: [
     { kind: 'scripture', text: 'Small and round, like frost on the ground. Like coriander seed, white, with a taste like wafers with honey.', references: ['Exodus 16:14', 'Exodus 16:31'] },
     { kind: 'scripture', text: 'Moses called it the bread that Yahweh had given them to eat.', references: ['Exodus 16:15'] },
