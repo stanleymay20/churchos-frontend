@@ -1,0 +1,571 @@
+[
+ {
+  "id": "intro",
+  "who": "guide",
+  "text": "If you're bringing another bundle, you may be going home with it."
+ },
+ {
+  "id": "come",
+  "who": "guide",
+  "text": "Come on, then. The workshop is this way."
+ },
+ {
+  "id": "wait",
+  "who": "guide",
+  "text": "Take your time. I will wait for you."
+ },
+ {
+  "id": "there",
+  "who": "guide",
+  "text": "There you are. This way."
+ },
+ {
+  "id": "later",
+  "who": "guide",
+  "text": "I have work to do. You know where to find me."
+ },
+ {
+  "id": "returned",
+  "who": "guide",
+  "text": "You came back. Good."
+ },
+ {
+  "id": "excuse",
+  "who": "guide",
+  "text": "May I come past?"
+ },
+ {
+  "id": "goon",
+  "who": "guide",
+  "text": "Of course. What is it?"
+ },
+ {
+  "id": "cord",
+  "who": "guide",
+  "text": "Cord, for the frame. It will not carry itself.",
+  "question": "What are you doing?",
+  "words": "doing carrying cord rope work job"
+ },
+ {
+  "id": "where",
+  "who": "weaver",
+  "text": "Where do you want that cord? On the bench. And mind the baskets this time."
+ },
+ {
+  "id": "once",
+  "who": "guide",
+  "text": "That was one time."
+ },
+ {
+  "id": "twice",
+  "who": "weaver",
+  "text": "Twice."
+ },
+ {
+  "id": "wood",
+  "who": "smith",
+  "text": "More wood, when you have a moment."
+ },
+ {
+  "id": "bring",
+  "who": "guide",
+  "text": "I will bring it."
+ },
+ {
+  "id": "another",
+  "who": "weaver",
+  "text": "Not you as well! Take it home, with our thanks."
+ },
+ {
+  "id": "w_hello",
+  "who": "weaver",
+  "text": "Peace to you. Look around, if you like."
+ },
+ {
+  "id": "w_behind",
+  "who": "weaver",
+  "text": "Oh! You walk quietly."
+ },
+ {
+  "id": "side",
+  "who": "weaver",
+  "text": "Hold those side by side. See how the twist catches the light?"
+ },
+ {
+  "id": "decline",
+  "who": "weaver",
+  "text": "Wait! We cannot accept another offering. We've been asked to stop collecting.",
+  "references": [
+   "Exodus 36:6"
+  ]
+ },
+ {
+  "id": "decline2",
+  "who": "weaver",
+  "text": "I know. A workshop that says no. Come, and I will show you why."
+ },
+ {
+  "id": "reveal",
+  "who": "weaver",
+  "text": "There. Blue, purple and scarlet. People kept bringing it, morning after morning.",
+  "references": [
+   "Exodus 35:25",
+   "Exodus 36:3"
+  ]
+ },
+ {
+  "id": "spinning",
+  "who": "weaver",
+  "text": "Spinning. I draw out the fibres, and the spindle twists them into thread.",
+  "references": [
+   "Exodus 35:25"
+  ],
+  "question": "What are you making?",
+  "words": "doing making spinning spindle work thread"
+ },
+ {
+  "id": "told",
+  "who": "weaver",
+  "text": "Moses sent word through the whole camp. Nothing more for the sanctuary, from anyone.",
+  "references": [
+   "Exodus 36:6"
+  ],
+  "question": "Who told you to stop?",
+  "words": "who told instructed stop order command moses said"
+ },
+ {
+  "id": "colours",
+  "who": "weaver",
+  "text": "For the curtains, and for the veil. And the priests' garments too.",
+  "references": [
+   "Exodus 26:1",
+   "Exodus 26:31",
+   "Exodus 28:5-6"
+  ],
+  "question": "What are these colours for?",
+  "words": "colour colours color colors blue purple scarlet red for used"
+ },
+ {
+  "id": "w_back",
+  "who": "weaver",
+  "text": "Back again? Good. I will keep working, if you do not mind."
+ },
+ {
+  "id": "store",
+  "who": "guide",
+  "text": "This is where it all ends up. Go on. Look."
+ },
+ {
+  "id": "found",
+  "who": "guide",
+  "text": "So you found it before I could show you. Then you can guess why she is smiling."
+ },
+ {
+  "id": "explain",
+  "who": "guide",
+  "text": "They brought more every morning. In the end, the craftsmen told Moses that it was much more than enough. So he had it announced in the camp. No more.",
+  "references": [
+   "Exodus 36:3-7"
+  ],
+  "question": "Why refuse a gift?",
+  "words": "refuse refused refusing why take gift thread no reject enough stop collecting materials"
+ },
+ {
+  "id": "building",
+  "who": "guide",
+  "text": "A sanctuary, so that God could dwell among them. It will not be finished today. But I can show you how it looked, when the work was done.",
+  "references": [
+   "Exodus 25:8-9"
+  ],
+  "question": "What are you building?",
+  "words": "building build making tent tabernacle sanctuary show what for purpose why"
+ },
+ {
+  "id": "written",
+  "who": "guide",
+  "text": "In the book of Exodus. Chapter thirty-six, from verse three.",
+  "references": [
+   "Exodus 36:3-7"
+  ],
+  "question": "Where is that written?",
+  "words": "where written bible verse chapter scripture book reference"
+ },
+ {
+  "id": "next",
+  "who": "guide",
+  "text": "They made the curtains, the frame, the ark, and all the rest. When it was finished, Moses looked over the work, and blessed them.",
+  "references": [
+   "Exodus 36:8",
+   "Exodus 39:42-43"
+  ],
+  "question": "What happened next?",
+  "words": "next after then happened later end"
+ },
+ {
+  "id": "months",
+  "who": "guide",
+  "text": "Time has passed, and the work is finished. The text says that the tabernacle was raised up in the first month of the second year.",
+  "references": [
+   "Exodus 40:17"
+  ]
+ },
+ {
+  "id": "look",
+  "who": "guide",
+  "text": "Do you recognise the colours from the workshop? Look at the gate.",
+  "references": [
+   "Exodus 27:13-16"
+  ]
+ },
+ {
+  "id": "meaning",
+  "who": "guide",
+  "text": "What did God want this place to mean, for the people living here?"
+ },
+ {
+  "id": "reading",
+  "who": "guide",
+  "text": "Let them make me a sanctuary, that I may dwell among them.",
+  "references": [
+   "Exodus 25:8"
+  ]
+ },
+ {
+  "id": "goin",
+  "who": "guide",
+  "text": "Go in, if you wish. You are here to learn. Then, only priests served inside. And behind the veil, only the high priest, once a year.",
+  "references": [
+   "Hebrews 9:6-7",
+   "Leviticus 16:2"
+  ]
+ },
+ {
+  "id": "spindle",
+  "who": "guide",
+  "text": "A spindle. The women who had the skill spun this thread with their own hands, and brought it.",
+  "references": [
+   "Exodus 35:25"
+  ]
+ },
+ {
+  "id": "gold",
+  "who": "guide",
+  "text": "Earrings, brooches and signet rings. They wore these once. Some may have come out of Egypt with them.",
+  "references": [
+   "Exodus 35:22",
+   "Exodus 12:35"
+  ]
+ },
+ {
+  "id": "mirror",
+  "who": "guide",
+  "text": "A mirror of polished bronze. The basin for washing was made from mirrors like this one.",
+  "references": [
+   "Exodus 38:8"
+  ]
+ },
+ {
+  "id": "board",
+  "who": "guide",
+  "text": "Acacia wood. It is hard, and it lasts. They used it for the boards, the tables and the ark.",
+  "references": [
+   "Exodus 25:10",
+   "Exodus 25:23-24",
+   "Exodus 26:15"
+  ]
+ },
+ {
+  "id": "linen",
+  "who": "guide",
+  "text": "Feel how fine it is. Ten curtains of linen like this made the tabernacle itself.",
+  "references": [
+   "Exodus 36:8"
+  ]
+ },
+ {
+  "id": "goat",
+  "who": "guide",
+  "text": "Goats' hair. Rougher, and very strong. Eleven curtains of it went over the top, as a tent.",
+  "references": [
+   "Exodus 26:7"
+  ]
+ },
+ {
+  "id": "hammer",
+  "who": "guide",
+  "text": "Careful, it is heavy. The text says God filled Bezalel with his Spirit, for work like this.",
+  "references": [
+   "Exodus 35:30-33"
+  ]
+ },
+ {
+  "id": "heat",
+  "who": "smith",
+  "text": "Mind the fire, friend."
+ },
+ {
+  "id": "cry",
+  "who": "herald",
+  "text": "Let neither man nor woman make anything else for the offering for the sanctuary!",
+  "references": [
+   "Exodus 36:6"
+  ]
+ },
+ {
+  "id": "q_who",
+  "who": "guide",
+  "text": "I am a helper made for this story, not a person from the Bible. My words were written beforehand. When I use Scripture, I will tell you where it is.",
+  "question": "Who are you?",
+  "words": "who you your name real ai person robot"
+ },
+ {
+  "id": "q_moses",
+  "who": "guide",
+  "text": "He is not here this morning. The text says that the craftsmen went to him, and that he gave the order.",
+  "references": [
+   "Exodus 36:4-6"
+  ],
+  "question": "Where is Moses?",
+  "words": "moses leader where"
+ },
+ {
+  "id": "q_leads",
+  "who": "guide",
+  "text": "Bezalel, of the tribe of Judah, and Oholiab, of the tribe of Dan. God gave them the skill, and put it in their hearts to teach others.",
+  "references": [
+   "Exodus 35:30-34"
+  ],
+  "question": "Who leads the work?",
+  "words": "leads charge bezalel oholiab boss craftsmen teach skill work builds building"
+ },
+ {
+  "id": "q_give",
+  "who": "guide",
+  "text": "Paul says that each person should give as he has decided in his heart, and not under compulsion. So nobody may press you, and nor will I.",
+  "references": [
+   "2 Corinthians 9:7"
+  ],
+  "question": "Should I give like this?",
+  "words": "give giving money tithe offering should pay donate church"
+ },
+ {
+  "id": "q_true",
+  "who": "guide",
+  "text": "The gifts, the order to stop, and the reason for it are all in Exodus. This workshop, the two of us, and what we say to each other are made up.",
+  "references": [
+   "Exodus 36:3-7"
+  ],
+  "question": "What here is certain?",
+  "words": "true certain real happen history fact invented made up accurate really sure"
+ },
+ {
+  "id": "q_jesus",
+  "who": "guide",
+  "text": "John wrote that the Word became flesh, and lived among us. Christians have long heard an echo of this tent in those words.",
+  "references": [
+   "John 1:14"
+  ],
+  "question": "What has this to do with Jesus?",
+  "words": "jesus christ messiah gospel new testament cross saviour savior"
+ },
+ {
+  "id": "q_pray",
+  "who": "guide",
+  "text": "Then be still for a moment. Tell God what you are holding, and ask him what he would have you do with it.",
+  "question": "Can I stop and pray?",
+  "words": "pray prayer quiet still silence worship"
+ },
+ {
+  "id": "ate",
+  "who": "weaver",
+  "text": "Have you eaten today?"
+ },
+ {
+  "id": "ate2",
+  "who": "guide",
+  "text": "After this."
+ },
+ {
+  "id": "ate3",
+  "who": "weaver",
+  "text": "You said that yesterday."
+ },
+ {
+  "id": "sang",
+  "who": "weaver",
+  "text": "You were singing last night, Shemer."
+ },
+ {
+  "id": "sang2",
+  "who": "smith",
+  "text": "I was asleep."
+ },
+ {
+  "id": "sang3",
+  "who": "weaver",
+  "text": "You were singing."
+ },
+ {
+  "id": "rows",
+  "who": "guide",
+  "text": "How many more rows?"
+ },
+ {
+  "id": "rows2",
+  "who": "weaver",
+  "text": "As many as it takes. Do not count them for me."
+ },
+ {
+  "id": "green",
+  "who": "smith",
+  "text": "This wood is green."
+ },
+ {
+  "id": "green2",
+  "who": "guide",
+  "text": "It is the wood we have."
+ },
+ {
+  "id": "goaty",
+  "who": "weaver",
+  "text": "The goat! It has my thread!"
+ },
+ {
+  "id": "goatyou",
+  "who": "weaver",
+  "text": "Thank you. Thread is not breakfast."
+ },
+ {
+  "id": "goatme",
+  "who": "weaver",
+  "text": "Out! Go and eat something that grows."
+ },
+ {
+  "id": "w_name",
+  "who": "weaver",
+  "text": "Adah. He is Hanan, and the quiet one with the hammer is Shemer.",
+  "question": "What is your name?",
+  "words": "name names called call who"
+ },
+ {
+  "id": "w_hanan",
+  "who": "weaver",
+  "text": "Since the first week. He carries everything, and forgets nothing, except to eat.",
+  "question": "Have you worked with Hanan long?",
+  "words": "hanan him helper long friend know together"
+ },
+ {
+  "id": "g_adah",
+  "who": "guide",
+  "text": "She has the best hands in the camp, and she knows it. She taught me to tie a knot that holds.",
+  "question": "What is Adah like?",
+  "words": "adah she her craftswoman woman like"
+ },
+ {
+  "id": "s_doing",
+  "who": "smith",
+  "text": "A bowl, for the altar. I heat it, I strike it, and I heat it again.",
+  "references": [
+   "Exodus 27:3"
+  ],
+  "question": "What are you making?",
+  "words": "making make doing bowl bronze work metal"
+ },
+ {
+  "id": "s_help",
+  "who": "smith",
+  "text": "You can. Bring some wood from the pile, and lay it on the fire.",
+  "question": "Can I help?",
+  "words": "help carry bring assist"
+ },
+ {
+  "id": "s_thanks",
+  "who": "smith",
+  "text": "That was kind. Stand back now, and watch it catch."
+ },
+ {
+  "id": "s_no",
+  "who": "smith",
+  "text": "Not to me either. The word went to all of us. No more.",
+  "references": [
+   "Exodus 36:6"
+  ]
+ },
+ {
+  "id": "still",
+  "who": "weaver",
+  "text": "Still no, and still with thanks. We have been told to stop, and there is enough.",
+  "references": [
+   "Exodus 36:6-7"
+  ]
+ },
+ {
+  "id": "show",
+  "who": "weaver",
+  "text": "Watch my hands. I draw the fibres out thin. The spindle turns, and the twist holds them together. Then I wind it on, and begin again.",
+  "references": [
+   "Exodus 35:25"
+  ],
+  "question": "Can you show me?",
+  "words": "show demonstrate watch how teach learn see"
+ },
+ {
+  "id": "dye",
+  "who": "weaver",
+  "text": "An insect that lives on oak trees. Dried, and crushed. You would not think it, to look at one.",
+  "question": "What makes it red?",
+  "words": "red scarlet dye colour colouring insect made"
+ },
+ {
+  "id": "e_new",
+  "who": "elder",
+  "text": "But I finished it only last night."
+ },
+ {
+  "id": "e_keep",
+  "who": "weaver",
+  "text": "And it is good work. Keep it. The nights are cold."
+ },
+ {
+  "id": "e_look",
+  "who": "elder",
+  "text": "I brought nothing this time. I only came to look."
+ },
+ {
+  "id": "e_welcome",
+  "who": "weaver",
+  "text": "Then you are very welcome."
+ },
+ {
+  "id": "s_show",
+  "who": "smith",
+  "text": "Stand there. No nearer. I strike, I turn it, I strike again. When it grows hard, it goes back to the fire. Hurry, and it cracks.",
+  "question": "Can I watch you work?",
+  "words": "watch show work hammer strike how"
+ },
+ {
+  "id": "s_taught",
+  "who": "smith",
+  "text": "My father. And then Bezalel, who teaches better.",
+  "question": "Who taught you?",
+  "words": "taught teach learn father bezalel skill",
+  "references": [
+   "Exodus 35:34"
+  ]
+ },
+ {
+  "id": "q_life",
+  "who": "guide",
+  "text": "Some gave gold. Some gave an evening of spinning. I carry cord. Which of those is most like you, just now?",
+  "question": "What has this to do with me?",
+  "words": "me life today mean apply",
+  "references": [
+   "Exodus 35:22-26"
+  ]
+ },
+ {
+  "id": "q_unknown",
+  "who": "guide",
+  "text": "I do not have an answer to that. Search the Scriptures, and ask someone you trust. I would rather say so than guess."
+ }
+]

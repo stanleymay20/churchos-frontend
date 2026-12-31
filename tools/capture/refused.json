@@ -1,0 +1,120 @@
+{
+ "seed": 1,
+ "shots": [
+  {
+   "until": 9.3,
+   "seconds": 4,
+   "short": 4,
+   "camera": {
+    "from": [
+     3.7,
+     1.6,
+     3.3
+    ],
+    "to": [
+     3.3,
+     1.55,
+     3.1
+    ],
+    "look": [
+     1.9,
+     1.35,
+     1.4
+    ]
+   },
+   "title": "Why did Moses tell people to stop giving?"
+  },
+  {
+   "seconds": 8,
+   "short": 0,
+   "camera": {
+    "from": [
+     2.6,
+     1.5,
+     5.2
+    ],
+    "to": [
+     2.7,
+     1.5,
+     4.9
+    ],
+    "look": [
+     2.6,
+     1.2,
+     1.1
+    ]
+   }
+  },
+  {
+   "until": 31,
+   "seconds": 5,
+   "camera": {
+    "from": [
+     7.6,
+     2.1,
+     5.2
+    ],
+    "to": [
+     6.4,
+     1.9,
+     4.4
+    ],
+    "look": [
+     0,
+     1.0,
+     0.6
+    ]
+   }
+  },
+  {
+   "run": "{const s=window.__story;s.put(-3.8,-1.0);s.look(1.1,-.2)}",
+   "wait": 3.2,
+   "seconds": 7,
+   "short": 6,
+   "quiet": false,
+   "camera": {
+    "from": [
+     -3.6,
+     1.7,
+     -1.9
+    ],
+    "to": [
+     -4.4,
+     1.45,
+     -1.2
+    ],
+    "look": [
+     -6.5,
+     0.4,
+     0.6
+    ]
+   },
+   "title": "Because there was already more than enough.",
+   "titleAt": 0.25
+  },
+  {
+   "seconds": 6,
+   "short": 5,
+   "camera": {
+    "from": [
+     9,
+     2.6,
+     6.5
+    ],
+    "to": [
+     10.5,
+     3.2,
+     7.5
+    ],
+    "look": [
+     0,
+     1.2,
+     0
+    ]
+   },
+   "quiet": true,
+   "title": "Experience Exodus 36 in ChurchOS.",
+   "small": "Exodus 36:3-7. People and dialogue are invented. In development."
+  }
+ ]
+}
