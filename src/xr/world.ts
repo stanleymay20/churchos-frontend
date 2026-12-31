@@ -1,336 +1,313 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TERRAIN, Textures, tiled } from './assets';
 import { ALTAR, ARK, BASIN, COURT, CUBIT, INCENSE, LAMPSTAND, TABLE, TENT, TENT_WEST_X, VEIL_X } from './plan';
 
-/** Everything below is built in cubits and scaled to metres by the root group. */
-const rng = (seed: number) => () => {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647;
-};
-const canvasTexture = (size: number, draw: (c: CanvasRenderingContext2D, n: number) => void, repeat?: [number, number]) => {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d') as CanvasRenderingContext2D, size);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  if (repeat) t.repeat.set(...repeat);
-  return t;
-};
-const weave = (base: string, dark: string) => (c: CanvasRenderingContext2D, n: number) => {
-  c.fillStyle = base; c.fillRect(0, 0, n, n);
-  c.strokeStyle = dark; c.lineWidth = 1;
-  for (let i = 0; i < n; i += 4) {
-    c.globalAlpha = 0.10 + 0.08 * Math.sin(i);
-    c.beginPath(); c.moveTo(i, 0); c.lineTo(i, n); c.moveTo(0, i); c.lineTo(n, i); c.stroke();
-  }
-  c.globalAlpha = 1;
-};
-/** Blue, purple, scarlet and white linen: the colours Exodus names. The pattern is ours. */
-const embroidery = (c: CanvasRenderingContext2D, n: number) => {
-  const colours = ['#24407f', '#5b2a6d', '#9c2430', '#e9dfc9'];
-  const band = n / 8;
-  for (let i = 0; i < 8; i++) {
-    c.fillStyle = colours[i % 4]; c.fillRect(i * band, 0, band, n);
-    c.fillStyle = i % 4 === 3 ? '#9c7a35' : '#d9b765';
-    for (let y = band / 2; y < n; y += band) {
-      c.beginPath(); c.moveTo((i + 0.5) * band, y - band * 0.28); c.lineTo((i + 0.72) * band, y);
-      c.lineTo((i + 0.5) * band, y + band * 0.28); c.lineTo((i + 0.28) * band, y); c.fill();
-    }
-  }
-  c.globalAlpha = 0.14; c.strokeStyle = '#000';
-  for (let y = 0; y < n; y += 3) { c.beginPath(); c.moveTo(0, y); c.lineTo(n, y); c.stroke(); }
-  c.globalAlpha = 1;
-};
-const sand = (c: CanvasRenderingContext2D, n: number) => {
-  const r = rng(7);
-  c.fillStyle = '#c9a676'; c.fillRect(0, 0, n, n);
-  for (let i = 0; i < 9000; i++) {
-    c.fillStyle = r() > 0.5 ? 'rgba(255,232,190,.20)' : 'rgba(96,62,30,.18)';
-    const s = 1 + r() * 2.4; c.fillRect(r() * n, r() * n, s, s);
-  }
-};
-
-const noise = (x: number, y: number) => {
-  const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  return h(xi, yi) * (1 - u) * (1 - v) + h(xi + 1, yi) * u * (1 - v) + h(xi, yi + 1) * (1 - u) * v + h(xi + 1, yi + 1) * u * v;
-};
-const ridges = (x: number, y: number) => {
-  let total = 0, size = 1, f = 1;
-  for (let i = 0; i < 6; i++) { total += (1 - Math.abs(noise(x * f, y * f) * 2 - 1)) * size; size *= 0.5; f *= 2.1; }
-  return total;
-};
+/** The court is built in cubits and scaled by `root`. The setting around it is in metres. */
+const rng = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 export interface World {
-  root: THREE.Group; model: THREE.Group; setting: THREE.Group; roof: THREE.Group;
-  guide: THREE.Group; lights: THREE.Group; update(time: number, viewer: THREE.Vector3): void;
+  /** Everything made of gold, so the engine can give it a golden room to reflect. */
+  golden: THREE.MeshStandardMaterial[];
+  root: THREE.Group; model: THREE.Group; setting: THREE.Group; roof: THREE.Group; lights: THREE.Group;
+  furnishings: { id: string; object: THREE.Object3D }[]; altarPosition: THREE.Vector3;
+  update(time: number, camera: THREE.Camera): void;
 }
 
-export const buildWorld = (detail: 'full' | 'light'): World => {
-  const root = new THREE.Group();
-  const model = new THREE.Group(); // the court and all it holds: also used for tabletop AR
-  const setting = new THREE.Group(); // desert, mountain, camp
-  const roof = new THREE.Group();
-  const lights = new THREE.Group();
-  root.scale.setScalar(CUBIT);
+const FLAME = {
+  vertex: `varying vec2 vUv; uniform float size; uniform float aspect;
+    void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.); vec3 s=vec3(length(modelMatrix[0].xyz)); mv.xy+=vec2(position.x*aspect,position.y+.5)*size*s.x; gl_Position=projectionMatrix*mv; }`,
+  fragment: `varying vec2 vUv; uniform float time; uniform float seed; uniform sampler2D noiseMap;
+    void main(){ vec2 p=vUv; float n=texture2D(noiseMap,vec2(p.x*.55+seed,p.y*.38-time*.55)).a*1.0; float m=texture2D(noiseMap,vec2(p.x*.9-seed,p.y*.6-time*.9)).a;
+      float x=(p.x-.5)*2.+(n-.4)*p.y*1.1; float w=mix(.78,.04,pow(p.y,.72)); float body=1.-smoothstep(w*.35,w,abs(x)); body*=smoothstep(0.,.07,p.y)*(1.-smoothstep(.5,1.,p.y+(m-.4)*.7));
+      vec3 c=mix(vec3(1.,.20,.02),vec3(1.,.62,.14),body); c=mix(c,vec3(1.,.93,.66),smoothstep(.62,1.,body*(1.15-p.y))); gl_FragColor=vec4(c*2.1,body*.95);
+      #include <colorspace_fragment>
+    }`,
+};
 
-  const linen = new THREE.MeshStandardMaterial({ map: canvasTexture(256, weave('#efe6d2', '#8d7c5c'), [6, 1]), roughness: 0.95 });
-  const colours = new THREE.MeshStandardMaterial({ map: canvasTexture(512, embroidery, [2, 1]), roughness: 0.85 });
-  const gold = new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.85, roughness: 0.32 });
-  const bronze = new THREE.MeshStandardMaterial({ color: '#a8693a', metalness: 0.75, roughness: 0.42 });
-  const silver = new THREE.MeshStandardMaterial({ color: '#cfd2d6', metalness: 0.85, roughness: 0.35 });
-  const skins = new THREE.MeshStandardMaterial({ map: canvasTexture(256, weave('#5d4030', '#20130b'), [4, 4]), roughness: 1 });
-  const flame = new THREE.MeshStandardMaterial({ color: '#ffd68a', emissive: '#ff9a2e', emissiveIntensity: 2.4 });
-  const bread = new THREE.MeshStandardMaterial({ color: '#c08a4c', roughness: 0.95 });
+/** Materials and shapes shared by every scene. */
+export const makeKit = (t: Textures, clock: { value: number }) => {
+  const metal = (color: string, roughness: number, bump = 0.35) => new THREE.MeshStandardMaterial({
+    color, metalness: 1, roughness, normalMap: t.hammeredNormal, normalScale: new THREE.Vector2(bump, bump), roughnessMap: t.metalRough,
+  });
+  const gold = metal('#f3bd55', 0.55, 0.10), wall = metal('#edb64f', 0.72, 0.045), bronze = metal('#b87a43', 0.8, 0.16), silver = metal('#d5d3cc', 0.7);
+  const wood = new THREE.MeshStandardMaterial({ color: '#7a5636', roughness: 0.9, normalMap: t.rockNormal, normalScale: new THREE.Vector2(0.3, 0.3) });
+  const char = new THREE.MeshStandardMaterial({ color: '#241812', roughness: 1, normalMap: t.rockNormal });
+  const bread = new THREE.MeshStandardMaterial({ color: '#b98448', roughness: 0.95, normalMap: t.rockNormal, normalScale: new THREE.Vector2(0.5, 0.5) });
 
+  /** Cloth that stirs slightly in the wind: still at the top, freer at the hem. */
+  const fabric = (color: THREE.Texture, normal: THREE.Texture, x: number, y: number, sway: number, tint = '#ffffff') => {
+    const m = new THREE.MeshStandardMaterial({ map: tiled(color, x, y), normalMap: tiled(normal, x, y), color: tint, roughness: 0.95, side: THREE.DoubleSide });
+    m.onBeforeCompile = shader => {
+      shader.uniforms.clock = clock;
+      shader.vertexShader = `uniform float clock;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float hang = 1. - uv.y; float gust = .6 + .4 * sin(clock * .37 + position.x * .05);
+        transformed.z += hang * hang * ${sway.toFixed(3)} * gust * (sin(clock * 1.3 + position.x * .9) + .5 * sin(clock * 2.3 + position.x * 2.1));`);
+    };
+    m.customProgramCacheKey = () => `cloth${sway}`;
+    return m;
+  };
   const add = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh);
-    return mesh;
+    const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
-  const box = (parent: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) =>
-    add(parent, new THREE.BoxGeometry(w, h, d), m, x, y, z);
-  /** Hanging cloth with soft folds, running along x or z. */
-  const cloth = (parent: THREE.Object3D, m: THREE.Material, length: number, height: number, x: number, z: number, along: 'x' | 'z') => {
-    const g = new THREE.BoxGeometry(length, height, 0.12, Math.max(8, Math.round(length * 1.6)), 1, 1);
+  /** A box with softened edges and sensible texture scale, so metal catches the light. */
+  const block = (w: number, h: number, d: number, bevel = 0.04) => {
+    const s = new THREE.Shape(); const a = w / 2 - bevel, b = h / 2 - bevel;
+    s.moveTo(-a, -h / 2 + bevel); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: d - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1 });
+    g.translate(0, 0, -(d - bevel * 2) / 2);
+    const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.6, uv.getY(i) * 0.6);
+    return g;
+  };
+  const box = (parent: THREE.Object3D, m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, bevel?: number) => add(parent, block(w, h, d, bevel ?? Math.min(0.04, w / 5, h / 5, d / 5)), m, x, y, z);
+  const curtain = (parent: THREE.Object3D, m: THREE.Material, length: number, height: number, x: number, z: number, along: 'x' | 'z', post = 5, pleat = 0.13) => {
+    const nx = Math.min(420, Math.round(length * 6)), g = new THREE.PlaneGeometry(length, height, nx, 6);
     const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + Math.sin(p.getX(i) * 2.4) * 0.14 + Math.sin(p.getX(i) * 0.7) * 0.08);
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i), v = p.getY(i) / height + 0.5, between = Math.abs(((u + length / 2) % post) / post - 0.5) * 2;
+      p.setZ(i, (Math.sin(u * 5.1 + Math.sin(u * 1.3) * 1.4) * pleat + Math.sin(u * 11.7) * pleat * 0.22) * (0.55 + 0.6 * (1 - v)) - (1 - between * between) * 0.10);
+      p.setY(i, p.getY(i) - (1 - between * between) * 0.20 * v);
+    }
     g.computeVertexNormals();
-    const mesh = add(parent, g, m, x, height / 2, z);
-    if (along === 'z') mesh.rotation.y = Math.PI / 2;
-    return mesh;
+    const mesh = add(parent, g, m, x, height / 2, z); if (along === 'z') mesh.rotation.y = Math.PI / 2; return mesh;
   };
-  const merged = (parent: THREE.Object3D, parts: THREE.BufferGeometry[], m: THREE.Material) => add(parent, mergeGeometries(parts), m);
   const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
+  const merged = (parent: THREE.Object3D, parts: THREE.BufferGeometry[], m: THREE.Material) => add(parent, mergeGeometries(parts.map(g => (g.index ? g.toNonIndexed() : g))), m);
+  const lathe = (points: [number, number][], n = 40) => new THREE.LatheGeometry(points.map(([a, b]) => new THREE.Vector2(a, b)), n);
 
-  // The court: hangings, pillars, bronze sockets, silver caps (Ex 27:9-18)
+  const flames: THREE.ShaderMaterial[] = [];
+  const flame = (parent: THREE.Object3D, size: number, x: number, y: number, z: number, aspect = 0.62) => {
+    const m = new THREE.ShaderMaterial({ vertexShader: FLAME.vertex, fragmentShader: FLAME.fragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: clock, seed: { value: Math.random() }, size: { value: size }, aspect: { value: aspect }, noiseMap: { value: noise } } });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); mesh.position.set(x, y, z); mesh.userData.flame = true; mesh.raycast = () => undefined; parent.add(mesh); flames.push(m); return mesh;
+  };
+  const noise = t.smoke.clone(); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.needsUpdate = true;
+  return { metal, gold, wall, bronze, silver, wood, char, bread, fabric, add, block, box, curtain, at, merged, lathe, flame };
+};
+
+/** A black goat-hair tent: a sagging roof over three rows of poles. */
+export const tentShape = (w: number, d: number, peak: number) => {
+  const g = new THREE.PlaneGeometry(w, d, 12, 10).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / w, z = p.getZ(i) / d, near = Math.abs(((x + 0.5) * 3) % 1 - 0.5) * 2, ridge = Math.max(0, 1 - Math.abs(z) * 2);
+    p.setY(i, 1.05 + (peak - 1.05) * ridge ** 1.5 * (0.72 + 0.28 * near ** 1.6) - (1 - near) * 0.10); if (Math.abs(z) > 0.499 && z < 0) p.setY(i, 0.12); if (Math.abs(x) > 0.499) p.setY(i, p.getY(i) * 0.35);
+  }
+  const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d); g.computeVertexNormals(); return g;
+};
+
+/** Land, mountain, camp and cloud, in metres. All of it is artistic.
+ *  `clear` keeps the middle free of tents for whatever stands there. */
+export const buildSetting = (t: Textures, heights: Int16Array, detail: 'full' | 'light', kit: ReturnType<typeof makeKit>, cloudOver = true, /** Changes the height of the land, for places without the mountain. */ shape: (h: number) => number = h => h) => {
+  const { at, merged, wood } = kit, setting = new THREE.Group(), r = rng(7);
+  // ---- Setting, in metres. All of it is artistic.
+  const { cells, size } = TERRAIN, land = new THREE.PlaneGeometry(size, size, cells - 1, cells - 1).rotateX(-Math.PI / 2), lp = land.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < lp.count; i++) lp.setY(i, shape(heights[i] / 64) - 0.02);
+  land.computeVertexNormals();
+  const ground = new THREE.MeshStandardMaterial({ map: t.terrainColor, roughness: 1 });
+  ground.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { bigNormal: { value: t.terrainNormal }, sandMap: { value: t.sandColor }, sandNormal: { value: t.sandNormal }, rockMap: { value: t.rockColor }, rockNormal: { value: t.rockNormal } });
+    shader.vertexShader = `varying vec3 vGround;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position;');
+    shader.fragmentShader = `varying vec3 vGround; uniform sampler2D bigNormal, sandMap, sandNormal, rockMap, rockNormal;\n${shader.fragmentShader}`
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 gn = texture2D(bigNormal, vMapUv).xyz * 2. - 1.; gn = normalize(vec3(gn.x, gn.z * .9, -gn.y));
+        float steep = smoothstep(.10, .34, 1. - gn.y); float far = smoothstep(30., 160., vViewPosition.z);
+        vec2 q = vGround.xz; vec3 sandC = texture2D(sandMap, q / 2.6).rgb; vec3 sandF = texture2D(sandMap, q / 23.).rgb;
+        vec3 wall = mix(texture2D(rockMap, vGround.xy / 14.).rgb, texture2D(rockMap, vGround.zy / 14.).rgb, step(abs(gn.z), abs(gn.x)));
+        vec3 grain = mix(mix(sandC, sandF, far * .8) / vec3(.50, .34, .20), wall / vec3(.24, .12, .075), steep);
+        diffuseColor.rgb *= mix(vec3(1.), grain, mix(.85, .5, far));`)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 dn = mix(texture2D(sandNormal, q / 2.6).xyz, texture2D(rockNormal, q / 11.).xyz, steep) * 2. - 1.;
+        vec3 wn = normalize(gn + vec3(dn.x, 0., -dn.y) * mix(.75, .55, far)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);`);
+  };
+  const terrain = new THREE.Mesh(land, ground); terrain.receiveShadow = true; setting.add(terrain);
+  const heightAt = (x: number, z: number) => { const i = Math.round((x / size + 0.5) * (cells - 1)), j = Math.round((z / size + 0.5) * (cells - 1)); return shape(heights[Math.min(cells - 1, Math.max(0, j)) * cells + Math.min(cells - 1, Math.max(0, i))] / 64); };
+
+  const tents: THREE.BufferGeometry[] = [], poles: THREE.BufferGeometry[] = [], wanted = detail === 'full' ? 170 : 90;
+  for (let tries = 0; tents.length < wanted && tries < 4000; tries++) {
+    const a = r() * Math.PI * 2, d = 46 + r() ** 1.4 * 210, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d; if ((x > 0 && Math.abs(z) < 11) || heightAt(x, z) > 5) continue;
+    const w = 7 + r() * 5, y = heightAt(x, z), yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.7, g = tentShape(w, 4.5 + r() * 1.5, 2.2 + r() * 0.5); g.rotateY(yaw); tents.push(at(g, x, y, z));
+    if (d < 110) [-0.32, 0, 0.32].forEach(k => { const c = new THREE.CylinderGeometry(0.04, 0.05, 1.5, 5); c.translate(k * w, 0.6, 2.2); c.rotateY(yaw); poles.push(at(c, x, y, z)); });
+  }
+  const tentCloth = new THREE.MeshStandardMaterial({ map: tiled(t.goatColor, 0.7, 0.7), normalMap: tiled(t.goatNormal, 0.7, 0.7), roughness: 1, side: THREE.DoubleSide });
+  const camp = merged(setting, tents, tentCloth); camp.castShadow = false; merged(setting, poles, wood).castShadow = false;
+  // The rest of the camp, far off: one simple shape drawn many times
+  const farTents = new THREE.InstancedMesh(new THREE.PlaneGeometry(8, 5, 4, 2).rotateX(-Math.PI / 2), tentCloth, detail === 'full' ? 2600 : 1100), place = new THREE.Object3D(), tint = new THREE.Color();
+  { const p = farTents.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const z = Math.abs(p.getZ(i)) / 2.5, x = Math.abs(p.getX(i)) / 4; p.setY(i, x > 0.99 ? 0.4 * (1 - z) : 0.35 + 2.1 * (1 - z)); } farTents.geometry.computeVertexNormals(); }
+  let placed = 0;
+  for (let tries = 0; placed < farTents.count && tries < 30000; tries++) {
+    // Tribe by tribe: clusters with open ground between them (Numbers 2)
+    const tribe = Math.floor(r() * 12), a = (tribe + 0.5) / 12 * Math.PI * 2 + (r() + r() - 1) * 0.21, d = 210 + r() * 330, x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z); if (y > 9) continue;
+    place.position.set(x, y, z); place.rotation.y = Math.atan2(-x, -z) + (r() - 0.5) * 1.2; place.scale.set(0.8 + r() * 0.6, 0.85 + r() * 0.3, 0.8 + r() * 0.5); place.updateMatrix(); farTents.setMatrixAt(placed, place.matrix); farTents.setColorAt(placed, tint.setHSL(0.07, 0.18, 0.42 + r() * 0.35)); placed += 1;
+  }
+  farTents.count = placed; farTents.frustumCulled = false; setting.add(farTents);
+  // Boulders
+  const stone = new THREE.MeshStandardMaterial({ map: t.rockColor, normalMap: t.rockNormal, roughness: 1 }), dummy = new THREE.Object3D();
+  [1, 2, 3].forEach(k => {
+    const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + 0.22 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.y * 2.7 + k) + 0.12 * Math.sin(v.z * 6.3 + k * 5) + 0.05 * Math.sin(v.x * 13 + v.y * 11); v.multiplyScalar(n); v.y *= 0.68; p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); const n = detail === 'full' ? 170 : 90, rocks = new THREE.InstancedMesh(g, stone, n);
+    for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 34 + r() ** 1.2 * 330, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d, s = 0.10 + r() ** 5 * (d > 150 ? 5 : 1.1), clear = x > 0 && Math.abs(z) < 7; dummy.position.set(x, heightAt(x, z) + s * 0.1, clear ? z + 14 : z); dummy.rotation.set(r() * 0.5, r() * 6.28, r() * 0.5); dummy.scale.setScalar(s); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); }
+    rocks.receiveShadow = true; setting.add(rocks);
+  });
+  // The cloud over the tent (Ex 40:34), kept simple
+  const cloud = Array.from({ length: detail === 'full' ? 26 : 16 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#fff6e8', transparent: true, opacity: 0.34, depthWrite: false, rotation: r() * 6 })); s.position.set(-11 + (r() - 0.5) * 17, 7.6 + r() * 3.4, (r() - 0.5) * 11); s.scale.set(9 + r() * 5, 4.4 + r() * 2.4, 1); s.userData.x = s.position.x; if (cloudOver) setting.add(s); return s; });
+
+  const update = (time: number) => { if (cloudOver) cloud.forEach((s, i) => { s.position.x = s.userData.x + Math.sin(time * 0.05 + i) * 0.8; }); };
+  return { setting, heightAt, update };
+};
+
+export const buildWorld = (t: Textures, heights: Int16Array, detail: 'full' | 'light'): World => {
+  const root = new THREE.Group(), model = new THREE.Group(), roof = new THREE.Group(), lights = new THREE.Group();
+  root.scale.setScalar(CUBIT);
+  const clock = { value: 0 };
+  const furnishings: World['furnishings'] = [];
+  const furnish = (id: string) => { const g = new THREE.Group(); model.add(g); furnishings.push({ id, object: g }); return g; };
+  const kit = makeKit(t, clock), { gold, wall, bronze, silver, wood, char, bread, fabric, add, box, curtain, at, merged, lathe, flame, block } = kit;
+
+  // ---- Court (Ex 27:9-18)
   const L = COURT.length / 2, W = COURT.width / 2, H = COURT.height;
-  cloth(model, linen, COURT.length, H, 0, -W, 'x');
-  cloth(model, linen, COURT.length, H, 0, W, 'x');
-  cloth(model, linen, COURT.width, H, -L, 0, 'z');
-  cloth(model, linen, 15, H, L, -17.5, 'z');
-  cloth(model, linen, 15, H, L, 17.5, 'z');
+  const longLinen = fabric(t.linenColor, t.linenNormal, 70, 3.6, 0.10), shortLinen = fabric(t.linenColor, t.linenNormal, 35, 3.6, 0.10), endLinen = fabric(t.linenColor, t.linenNormal, 10.5, 3.6, 0.10);
+  curtain(model, longLinen, 100, H, 0, -W, 'x'); curtain(model, longLinen, 100, H, 0, W, 'x'); curtain(model, shortLinen, 50, H, -L, 0, 'z');
+  curtain(model, endLinen, 15, H, L, -17.5, 'z'); curtain(model, endLinen, 15, H, L, 17.5, 'z');
   const posts: [number, number][] = [];
-  for (let i = 0; i < 20; i++) posts.push([-L + 2.5 + i * 5, -W], [-L + 2.5 + i * 5, W]);
-  for (let i = 0; i < 10; i++) posts.push([-L, -W + 2.5 + i * 5]);
-  [-22.5, -17.5, -12.5, 12.5, 17.5, 22.5].forEach(z => posts.push([L, z]));
-  [-7.5, -2.5, 2.5, 7.5].forEach(z => posts.push([L, z]));
-  merged(model, posts.map(([x, z]) => at(new THREE.CylinderGeometry(0.16, 0.18, H + 0.4, 8), x, (H + 0.4) / 2, z)), bronze);
-  merged(model, posts.map(([x, z]) => at(new THREE.BoxGeometry(0.8, 0.35, 0.8), x, 0.17, z)), bronze);
-  merged(model, posts.map(([x, z]) => at(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 8), x, H + 0.4, z)), silver);
-  // The gate screen, drawn to both sides so the way in is open
-  cloth(model, colours, 5, H, L, -7.4, 'z');
-  cloth(model, colours, 5, H, L, 7.4, 'z');
-  box(model, colours, 0.12, 0.9, 20, L, H - 0.3, 0);
+  for (let i = 0; i < 20; i++) posts.push([-L + 2.5 + i * 5, -W - 0.22], [-L + 2.5 + i * 5, W + 0.22]);
+  for (let i = 0; i < 10; i++) posts.push([-L - 0.22, -W + 2.5 + i * 5]);
+  [-22.5, -17.5, -12.5, 12.5, 17.5, 22.5, -7.5, -2.5, 2.5, 7.5].forEach(z => posts.push([L + 0.22, z]));
+  merged(model, posts.map(([x, z]) => at(new THREE.CylinderGeometry(0.15, 0.19, H + 0.35, 14), x, (H + 0.35) / 2, z)), wood);
+  merged(model, posts.map(([x, z]) => at(lathe([[0, 0], [0.5, 0], [0.5, 0.12], [0.36, 0.3], [0.24, 0.42], [0.2, 0.44]], 16), x, 0, z)), bronze);
+  merged(model, posts.map(([x, z]) => at(lathe([[0.16, 0], [0.24, 0.05], [0.25, 0.2], [0.17, 0.3], [0, 0.34]], 14), x, H + 0.3, z)), silver);
+  // Cords and pegs, Ex 27:19; 35:18
+  const cords: THREE.BufferGeometry[] = [], pegs: THREE.BufferGeometry[] = [];
+  posts.slice(0, 40).forEach(([x, z]) => {
+    const s = Math.sign(z), len = Math.hypot(H, 3), g = new THREE.CylinderGeometry(0.025, 0.025, len, 5);
+    g.rotateX(s * -Math.atan2(3, H)); cords.push(at(g, x, H / 2 + 0.1, z + s * 1.5)); pegs.push(at(new THREE.CylinderGeometry(0.06, 0.03, 0.5, 6), x, 0.12, z + s * 3));
+  });
+  merged(model, cords, new THREE.MeshStandardMaterial({ color: '#b9a27a', roughness: 1 })); merged(model, pegs, bronze);
+  // The gate screen, drawn aside so the way in is open
+  const gate = furnish('gate'), screen = fabric(t.embroideryColor, t.embroideryNormal, 1.4, 1, 0.12);
+  curtain(gate, screen, 5.4, H, L, -7.3, 'z', 5.4, 0.24); curtain(gate, screen, 5.4, H, L, 7.3, 'z', 5.4, 0.24);
+  add(gate, new THREE.CylinderGeometry(0.07, 0.07, 20, 10).rotateX(Math.PI / 2), wood, L, H + 0.02, 0);
 
-  // Altar (Ex 27:1-8)
-  const A = ALTAR.size;
-  box(model, bronze, A, ALTAR.height, A, ALTAR.x, ALTAR.height / 2, 0);
-  box(model, bronze, A + 0.5, 0.2, A + 0.5, ALTAR.x, ALTAR.height / 2, 0);
+  // ---- Altar of burnt offering (Ex 27:1-8)
+  const altar = furnish('altar'), A = ALTAR.size, h = ALTAR.height;
+  [[A, 0.4, 0, -A / 2 + 0.2], [A, 0.4, 0, A / 2 - 0.2]].forEach(([w, d, x, z]) => box(altar, bronze, w, h, d, ALTAR.x + x, h / 2, z, 0.06));
+  [-1, 1].forEach(s => box(altar, bronze, 0.4, h, A - 0.8, ALTAR.x + s * (A / 2 - 0.2), h / 2, 0, 0.05));
+  [-1, 1].forEach(s => { box(altar, bronze, A + 0.5, 0.18, 0.25, ALTAR.x, h * 0.5, s * (A / 2 + 0.12)); box(altar, bronze, 0.25, 0.18, A + 0.5, ALTAR.x + s * (A / 2 + 0.12), h * 0.5, 0); });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    add(model, new THREE.ConeGeometry(0.32, 1, 4), bronze, ALTAR.x + sx * (A / 2 - 0.35), ALTAR.height + 0.5, sz * (A / 2 - 0.35));
+    const horn = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(sx * 0.22, 0.95, sz * 0.22)), 10, 0.2, 8);
+    const p = horn.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const k = 1 - Math.min(1, p.getY(i)) * 0.82; const cx = sx * 0.22 * p.getY(i) ** 2, cz = sz * 0.22 * p.getY(i) ** 2; p.setX(i, cx + (p.getX(i) - cx) * k); p.setZ(i, cz + (p.getZ(i) - cz) * k); }
+    horn.computeVertexNormals(); add(altar, horn, bronze, ALTAR.x + sx * (A / 2 - 0.24), h, sz * (A / 2 - 0.24));
   }
-  const wood = new THREE.MeshStandardMaterial({ color: '#3b2415', roughness: 1 });
-  for (let i = 0; i < 5; i++) {
-    const log = add(model, new THREE.CylinderGeometry(0.2, 0.2, 3.4, 7), wood, ALTAR.x, ALTAR.height + 0.15 + (i % 2) * 0.3, -1.2 + i * 0.6);
-    log.rotation.z = Math.PI / 2; log.rotation.y = i % 2 ? 0.5 : -0.2;
-  }
-  const altarFire = [0, 1, 2].map(i => add(model, new THREE.ConeGeometry(0.55 - i * 0.12, 1.7 - i * 0.3, 7), flame, ALTAR.x - 0.6 + i * 0.6, ALTAR.height + 1.1, (i - 1) * 0.5));
+  const grate: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 11; i++) { grate.push(at(new THREE.CylinderGeometry(0.05, 0.05, A - 0.8, 6).rotateX(Math.PI / 2), ALTAR.x - 2 + i * 0.4, h - 0.45, 0)); grate.push(at(new THREE.CylinderGeometry(0.05, 0.05, A - 0.8, 6).rotateZ(Math.PI / 2), ALTAR.x, h - 0.4, -2 + i * 0.4)); }
+  merged(altar, grate, bronze);
+  add(altar, new THREE.CylinderGeometry(1.95, 1.95, 0.08, 24), new THREE.MeshStandardMaterial({ color: '#5a4a40', roughness: 1, emissive: '#ff4a0c', emissiveIntensity: 0.5, emissiveMap: t.rockColor, map: t.rockColor }), ALTAR.x, h - 0.32, 0);
+  const r = rng(42), logs: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 12; i++) { const g = new THREE.CylinderGeometry(0.13 + r() * 0.06, 0.16 + r() * 0.06, 2.1 + r(), 8); g.rotateZ(Math.PI / 2 + (r() - 0.5) * 0.2); g.rotateY((i % 2 ? 1.4 : 0) + (r() - 0.5) * 0.6); logs.push(at(g, ALTAR.x + (r() - 0.5) * 1.4, h - 0.1 + Math.floor(i / 4) * 0.26, (r() - 0.5) * 1.5)); }
+  merged(altar, logs, char);
 
-  // Basin (Ex 30:18): shape and size are artistic
-  add(model, new THREE.CylinderGeometry(0.5, 1, 1.2, 20), bronze, BASIN.x, 0.6, 0);
-  add(model, new THREE.CylinderGeometry(1.5, 0.7, 1, 28), bronze, BASIN.x, 1.7, 0);
-  add(model, new THREE.CylinderGeometry(1.36, 1.36, 0.04, 28), new THREE.MeshStandardMaterial({ color: '#6fa3b5', metalness: 0.4, roughness: 0.08 }), BASIN.x, 2.2, 0);
+  [[-0.6, 1.9, -0.5], [0.55, 2.3, 0.1], [0, 2.7, 0.35], [-0.15, 2, -0.1], [0.75, 1.7, -0.7]].forEach(([x, s, z]) => flame(altar, s, ALTAR.x + x, h - 0.15, z));
+  const smoke = Array.from({ length: detail === 'full' ? 16 : 9 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#8d857d', transparent: true, depthWrite: false, opacity: 0 }));
+    s.userData = { phase: i, spin: r() * 6 }; s.raycast = () => undefined; root.add(s); return s;
+  });
 
-  // The tent: gold-covered boards on silver sockets (Ex 26:15-30)
-  const boards: THREE.BufferGeometry[] = [], sockets: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 20; i++) for (const side of [-1, 1]) {
-    const x = TENT.doorX - 0.75 - i * 1.5, z = side * (TENT.width / 2 + 0.25);
-    boards.push(at(new THREE.BoxGeometry(1.44, TENT.height, 0.4), x, TENT.height / 2, z));
-    sockets.push(at(new THREE.BoxGeometry(1.4, 0.5, 0.8), x, 0.25, z));
+  // ---- Basin (Ex 30:18): shape and size are artistic
+  const basin = furnish('basin');
+  add(basin, lathe([[0, 0], [1.05, 0], [1.08, 0.12], [0.8, 0.26], [0.42, 0.6], [0.36, 1], [0.44, 1.25], [0.6, 1.35]]), bronze, BASIN.x, 0, 0);
+  add(basin, lathe([[0.3, 1.3], [0.9, 1.4], [1.38, 1.75], [1.56, 2.2], [1.66, 2.28], [1.6, 2.34], [1.48, 2.24], [1.28, 1.8], [0.8, 1.52], [0, 1.46]]), bronze, BASIN.x, 0, 0);
+  const water = add(basin, new THREE.CircleGeometry(1.45, 40).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: '#2f4a4c', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.86, normalMap: tiled(t.sandNormal, 1.4, 1.4), normalScale: new THREE.Vector2(0.10, 0.10) }), BASIN.x, 2.14, 0); water.castShadow = false;
+
+  // ---- Tent boards on silver sockets (Ex 26:15-30)
+  const boards: THREE.BufferGeometry[] = [], sockets: THREE.BufferGeometry[] = [], bars: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) {
+    const x = TENT.doorX - 0.75 - i * 1.5, z = s * (TENT.width / 2 + 0.25);
+    boards.push(at(block(1.47, TENT.height, 0.36, 0.05), x, TENT.height / 2 + 0.2, z)); sockets.push(at(block(0.68, 0.5, 0.85, 0.05), x - 0.36, 0.25, z), at(block(0.68, 0.5, 0.85, 0.05), x + 0.36, 0.25, z));
   }
-  for (let i = 0; i < 8; i++) boards.push(at(new THREE.BoxGeometry(0.4, TENT.height, 1.31), TENT_WEST_X - 0.25, TENT.height / 2, -4.59 + i * 1.311));
-  merged(model, boards, gold);
-  merged(model, sockets, silver);
-  [-4, -2, 0, 2, 4].forEach(z => add(model, new THREE.CylinderGeometry(0.2, 0.2, TENT.height, 10), gold, TENT.doorX, TENT.height / 2, z));
-  cloth(model, colours, 3, TENT.height, TENT.doorX, -4, 'z');
-  cloth(model, colours, 3, TENT.height, TENT.doorX, 4, 'z');
-  [-3.75, -1.25, 1.25, 3.75].forEach(z => add(model, new THREE.CylinderGeometry(0.2, 0.2, TENT.height, 10), gold, VEIL_X, TENT.height / 2, z));
-  cloth(model, colours, TENT.width, TENT.height, VEIL_X - 0.4, 0, 'z');
+  for (let i = 0; i < 8; i++) boards.push(at(block(0.36, TENT.height, 1.29, 0.05), TENT_WEST_X - 0.25, TENT.height / 2 + 0.2, -4.59 + i * 1.311));
+  for (const s of [-1, 1]) for (const y of [2, 5, 8]) bars.push(at(new THREE.CylinderGeometry(0.11, 0.11, TENT.length, 10).rotateZ(Math.PI / 2), TENT.doorX - 15, y, s * (TENT.width / 2 + 0.52)));
+  merged(model, boards, wall); merged(model, sockets, silver); merged(model, bars, gold);
+  const pillar = (x: number, z: number, base: THREE.Material) => { add(model, new THREE.CylinderGeometry(0.2, 0.22, TENT.height, 20), gold, x, TENT.height / 2, z); add(model, lathe([[0, 0], [0.5, 0], [0.48, 0.2], [0.3, 0.4], [0.22, 0.45]], 20), base, x, 0, z); };
+  [-4, -2, 0, 2, 4].forEach(z => pillar(TENT.doorX, z, bronze)); [-3.75, -1.25, 1.25, 3.75].forEach(z => pillar(VEIL_X, z, silver));
+  const door = fabric(t.embroideryColor, t.embroideryNormal, 0.8, 2, 0.10), veil = fabric(t.embroideryColor, t.embroideryNormal, 2.4, 2.2, 0.05);
+  curtain(model, door, 3, TENT.height, TENT.doorX, -3.9, 'z', 3, 0.22); curtain(model, door, 3, TENT.height, TENT.doorX, 3.9, 'z', 3, 0.22);
+  curtain(model, veil, TENT.width, TENT.height, VEIL_X - 0.4, 0, 'z', 2.5, 0.16);
   // Coverings (Ex 26:1-14)
-  const centre = TENT.doorX - TENT.length / 2;
-  box(roof, colours, TENT.length, 0.1, TENT.width + 0.4, centre, TENT.height + 0.05, 0);
-  box(roof, skins, TENT.length + 1, 0.3, TENT.width + 2, centre, TENT.height + 0.3, 0);
-  for (const side of [-1, 1]) {
-    const flap = box(roof, skins, TENT.length + 1, TENT.height - 0.8, 0.2, centre, TENT.height / 2 + 0.8, side * (TENT.width / 2 + 1.05));
-    flap.rotation.x = -side * 0.05;
+  const centre = TENT.doorX - TENT.length / 2, inner = fabric(t.embroideryColor, t.embroideryNormal, 4, 1.4, 0);
+  const ceiling = add(roof, new THREE.PlaneGeometry(TENT.length, TENT.width + 0.4, 60, 12).rotateX(-Math.PI / 2), inner, centre, TENT.height + 0.22, 0);
+  { const p = ceiling.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) p.setY(i, -0.35 * (1 - (p.getZ(i) / 5.2) ** 2) - 0.05 * Math.sin(p.getX(i) * 4)); ceiling.geometry.computeVertexNormals(); }
+  const over = new THREE.PlaneGeometry(TENT.length + 1.6, 32, 70, 60), op = over.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < op.count; i++) {
+    const s = op.getY(i), x = op.getX(i), a = Math.abs(s), top = TENT.width / 2 + 0.75, side = Math.sign(s) || 1;
+    const out = a <= top ? a : top + (a - top) * 0.10, y = a <= top ? TENT.height + 0.45 - 0.25 * (1 - (a / top) ** 2) : TENT.height + 0.45 - (a - top) * 0.985;
+    op.setXYZ(i, x, Math.max(0.35 + 0.12 * Math.sin(x * 2.2), y), side * (out + (a > top ? Math.sin(x * 2.6 + side) * 0.09 * Math.min(1, (a - top) / 4) : 0)));
   }
-  box(roof, skins, 0.2, TENT.height - 0.8, TENT.width + 2, TENT_WEST_X - 0.7, TENT.height / 2 + 0.8, 0);
+  over.computeVertexNormals(); add(roof, over, fabric(t.goatColor, t.goatNormal, 13, 13, 0), centre, 0, 0);
+  const back = curtain(roof, fabric(t.goatColor, t.goatNormal, 5, 4, 0.05), TENT.width + 1.6, TENT.height + 0.3, TENT_WEST_X - 0.85, 0, 'z', 3); back.position.y += 0.1;
   model.add(roof);
 
-  // Table and bread (Ex 25:23-30)
-  box(model, gold, TABLE.length, 0.14, TABLE.width, TABLE.x, TABLE.height, TABLE.z);
-  box(model, gold, TABLE.length - 0.2, 0.2, TABLE.width - 0.2, TABLE.x, TABLE.height - 0.2, TABLE.z);
-  for (const sx of [-0.88, 0.88]) for (const sz of [-0.38, 0.38]) box(model, gold, 0.12, TABLE.height, 0.12, TABLE.x + sx, TABLE.height / 2, TABLE.z + sz);
-  for (let i = 0; i < 12; i++) add(model, new THREE.CylinderGeometry(0.34, 0.36, 0.09, 14), bread, TABLE.x + (i < 6 ? -0.45 : 0.45), TABLE.height + 0.12 + (i % 6) * 0.1, TABLE.z);
+  // ---- Table (Ex 25:23-30; Lev 24:5-6)
+  const table = furnish('table');
+  box(table, gold, TABLE.length, 0.12, TABLE.width, TABLE.x, TABLE.height - 0.06, TABLE.z, 0.03); box(table, gold, TABLE.length + 0.08, 0.07, TABLE.width + 0.08, TABLE.x, TABLE.height + 0.01, TABLE.z, 0.02); box(table, gold, TABLE.length - 0.16, 0.2, TABLE.width - 0.16, TABLE.x, TABLE.height - 0.24, TABLE.z, 0.03);
+  for (const sx of [-0.86, 0.86]) for (const sz of [-0.36, 0.36]) add(table, lathe([[0, 0], [0.09, 0.02], [0.05, 0.12], [0.075, 0.5], [0.06, 1], [0.085, 1.35]], 14), gold, TABLE.x + sx, 0, TABLE.z + sz);
+  const loaves: THREE.BufferGeometry[] = []; for (let i = 0; i < 12; i++) { const g = lathe([[0, 0], [0.3, 0.01], [0.36, 0.045], [0.32, 0.085], [0, 0.1]], 24); g.scale(1 + r() * 0.05, 1, 1 + r() * 0.05); loaves.push(at(g, TABLE.x + (i < 6 ? -0.45 : 0.45) + (r() - 0.5) * 0.04, TABLE.height + 0.05 + (i % 6) * 0.095, TABLE.z + (r() - 0.5) * 0.04)); }
+  merged(table, loaves, bread);
 
-  // Lampstand (Ex 25:31-37)
-  const lamp = new THREE.Group();
-  lamp.position.set(LAMPSTAND.x, 0, LAMPSTAND.z); model.add(lamp);
-  const top = LAMPSTAND.height;
-  add(lamp, new THREE.CylinderGeometry(0.12, 0.6, 0.3, 16), gold, 0, 0.15, 0);
-  add(lamp, new THREE.CylinderGeometry(0.07, 0.09, top, 10), gold, 0, top / 2, 0);
-  [0.45, 0.9, 1.35].forEach(r => {
-    const arc = add(lamp, new THREE.TorusGeometry(r, 0.055, 8, 28, Math.PI), gold, 0, top, 0);
-    arc.rotation.z = Math.PI;
-    [-r, 0, r].forEach(x => add(lamp, new THREE.SphereGeometry(0.1, 10, 8), gold, x * 0.71, x === 0 ? top - r : top - r * 0.71, 0));
+  // ---- Lampstand (Ex 25:31-37)
+  const lamp = furnish('lampstand'), top = LAMPSTAND.height, stand = new THREE.Group(); stand.position.set(LAMPSTAND.x, 0, LAMPSTAND.z); lamp.add(stand);
+  add(stand, lathe([[0, 0], [0.62, 0], [0.6, 0.06], [0.34, 0.16], [0.14, 0.34], [0.09, 0.5], [0.13, 0.6], [0.07, 0.72], [0.065, 1.4], [0.12, 1.5], [0.06, 1.6], [0.06, top - 0.1], [0.13, top]], 28), gold);
+  const bud = lathe([[0.045, -0.09], [0.10, -0.03], [0.115, 0.03], [0.06, 0.09]], 14), cup = lathe([[0.04, -0.06], [0.08, 0], [0.17, 0.09], [0.155, 0.10], [0.05, 0.03], [0, 0.03]], 18);
+  const buds: THREE.BufferGeometry[] = [], cups: THREE.BufferGeometry[] = [];
+  [0.45, 0.9, 1.35].forEach(R => {
+    const arm = add(stand, new THREE.TorusGeometry(R, 0.05, 12, 44, Math.PI), gold, 0, top - 0.04, 0); arm.rotation.z = Math.PI;
+    [0.25, 0.5, 0.75, 1.0].forEach(a => [-1, 1].forEach(s => { const q = a * Math.PI / 2 * 0.92; const g = bud.clone(); g.rotateZ(s * (Math.PI / 2 - q)); buds.push(at(g, s * Math.sin(q) * R, top - 0.04 - Math.cos(q) * R, 0)); }));
   });
-  const lampFlames = [-1.35, -0.9, -0.45, 0, 0.45, 0.9, 1.35].map(x => {
-    add(lamp, new THREE.CylinderGeometry(0.15, 0.06, 0.14, 12), gold, x, top + 0.05, 0);
-    return add(lamp, new THREE.ConeGeometry(0.055, 0.26, 7), flame, x, top + 0.25, 0);
-  });
+  const lamps = [-1.35, -0.9, -0.45, 0, 0.45, 0.9, 1.35]; lamps.forEach(x => cups.push(at(cup.clone(), x, top + 0.02, 0)));
+  merged(stand, buds, gold); merged(stand, cups, gold); lamps.forEach(x => flame(stand, 0.34, x, top + 0.07, 0, 0.42));
 
-  // Altar of incense (Ex 30:1-6)
-  box(model, gold, INCENSE.size, INCENSE.height, INCENSE.size, INCENSE.x, INCENSE.height / 2, 0);
-  box(model, gold, INCENSE.size + 0.16, 0.12, INCENSE.size + 0.16, INCENSE.x, INCENSE.height, 0);
-  for (const sx of [-0.42, 0.42]) for (const sz of [-0.42, 0.42]) add(model, new THREE.ConeGeometry(0.08, 0.28, 4), gold, INCENSE.x + sx, INCENSE.height + 0.2, sz);
+  // ---- Altar of incense (Ex 30:1-6)
+  const incense = furnish('incense');
+  box(incense, gold, 0.9, INCENSE.height - 0.2, 0.9, INCENSE.x, INCENSE.height / 2, 0); box(incense, gold, 1.04, 0.12, 1.04, INCENSE.x, 0.08, 0); box(incense, gold, 1.06, 0.12, 1.06, INCENSE.x, INCENSE.height - 0.05, 0);
+  for (const sx of [-0.42, 0.42]) for (const sz of [-0.42, 0.42]) add(incense, new THREE.ConeGeometry(0.075, 0.3, 10), gold, INCENSE.x + sx, INCENSE.height + 0.15, sz);
+  add(incense, lathe([[0, 0], [0.2, 0.02], [0.3, 0.12], [0.27, 0.12], [0.16, 0.06], [0, 0.06]], 24), gold, INCENSE.x, INCENSE.height, 0);
+  const wisps = Array.from({ length: 6 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.smoke, color: '#efe6da', transparent: true, depthWrite: false, opacity: 0 })); s.userData.phase = i; s.raycast = () => undefined; root.add(s); return s; });
 
-  // The ark (Ex 25:10-22). Its long side runs north to south here, which is a choice.
-  const ark = new THREE.Group();
-  ark.position.set(ARK.x, 0, 0); model.add(ark);
-  box(ark, gold, ARK.width, ARK.height, ARK.length, 0, ARK.height / 2 + 0.15, 0);
-  box(ark, gold, ARK.width + 0.14, 0.14, ARK.length + 0.14, 0, ARK.height + 0.2, 0);
-  for (const sx of [-0.85, 0.85]) {
-    const pole = add(ark, new THREE.CylinderGeometry(0.06, 0.06, 6, 8), gold, sx, 0.45, 0);
-    pole.rotation.x = Math.PI / 2;
-  }
-  for (const end of [-1, 1]) { // plain shapes: Exodus gives their pose and wings, not their bodies
-    add(ark, new THREE.ConeGeometry(0.26, 0.8, 12), gold, 0, ARK.height + 0.65, end * 0.95);
-    add(ark, new THREE.SphereGeometry(0.15, 12, 10), gold, 0, ARK.height + 1.1, end * 0.88);
-    for (const sx of [-1, 1]) {
-      const wing = add(ark, new THREE.SphereGeometry(0.5, 16, 8), gold, sx * 0.24, ARK.height + 1.35, end * 0.5);
-      wing.scale.set(0.42, 0.07, 1.15); wing.rotation.x = end * 0.42;
-    }
+  // ---- Ark (Ex 25:10-22). Its long side runs north to south here, which is a choice.
+  const ark = furnish('ark'), chest = new THREE.Group(); chest.position.set(ARK.x, 0, 0); ark.add(chest);
+  box(chest, gold, ARK.width - 0.08, ARK.height - 0.1, ARK.length - 0.08, 0, ARK.height / 2 + 0.18, 0, 0.03); [0.22, ARK.height + 0.1].forEach(y => box(chest, gold, ARK.width + 0.06, 0.1, ARK.length + 0.06, 0, y, 0, 0.03)); box(chest, gold, ARK.width, 0.1, ARK.length, 0, ARK.height + 0.2, 0, 0.03);
+  for (const sx of [-0.84, 0.84]) { add(chest, new THREE.CylinderGeometry(0.055, 0.055, 6.4, 14).rotateX(Math.PI / 2), gold, sx, 0.42, 0); [-0.95, 0.95].forEach(z => add(chest, new THREE.TorusGeometry(0.1, 0.025, 8, 20), gold, sx, 0.42, z)); }
+  const wingShape = new THREE.Shape(); wingShape.moveTo(0, 0); wingShape.bezierCurveTo(0.12, 0.34, 0.5, 0.42, 1.0, 0.24); wingShape.bezierCurveTo(0.84, 0.10, 0.6, 0.02, 0.4, -0.08); wingShape.bezierCurveTo(0.24, -0.12, 0.1, -0.1, 0, 0);
+  for (const end of [-1, 1]) { // plain, faceless forms: Exodus gives their pose and wings, not their bodies
+    add(chest, lathe([[0, 0], [0.3, 0], [0.27, 0.2], [0.17, 0.5], [0.13, 0.72], [0.05, 0.82], [0, 0.84]], 22), gold, 0, ARK.height + 0.24, end * 0.98);
+    const head = add(chest, new THREE.SphereGeometry(0.125, 20, 14), gold, 0, ARK.height + 1.16, end * 0.92); head.scale.set(0.9, 1.15, 1);
+    for (const sx of [-1, 1]) { const g = new THREE.ExtrudeGeometry(wingShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 14 }); const w = add(chest, g, gold, sx * 0.08, ARK.height + 0.86, end * 0.96); w.rotation.set(sx * 0.5 * end, end > 0 ? Math.PI / 2 : -Math.PI / 2, 0); w.scale.setScalar(0.98); }
   }
   root.add(model);
 
-  // Setting: every part of this is artistic
-  const ground = add(setting, new THREE.CircleGeometry(900, 64), new THREE.MeshStandardMaterial({ map: canvasTexture(512, sand, [130, 130]), roughness: 1 }), 0, -0.02, 0);
-  ground.rotation.x = -Math.PI / 2; ground.castShadow = false; ground.name = 'ground';
-  const segments = detail === 'full' ? 170 : 90;
-  const land = new THREE.PlaneGeometry(1300, 620, segments, Math.round(segments / 2));
-  land.rotateX(-Math.PI / 2);
-  const p = land.attributes.position as THREE.BufferAttribute;
-  const tint = new Float32Array(p.count * 3), low = new THREE.Color('#b98d62'), high = new THREE.Color('#7d4a35'), mix = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    const peak = Math.exp(-((x + 30) ** 2 / 26000 + (z + 40) ** 2 / 11000));
-    const range = Math.exp(-((z + 90) ** 2) / 15000) * 0.45;
-    const front = THREE.MathUtils.smoothstep(290 - z, 0, 170);
-    const r = ridges(x * 0.0105 + 3, z * 0.0105 + 9);
-    const y = (peak * (120 + r * 72) + range * r * 78) * front - 4;
-    p.setY(i, y);
-    mix.copy(low).lerp(high, THREE.MathUtils.clamp(y / 170 + (r - 1) * 0.35, 0, 1)).toArray(tint, i * 3);
-  }
-  land.setAttribute('color', new THREE.BufferAttribute(tint, 3));
-  const faceted = land.toNonIndexed(); faceted.computeVertexNormals();
-  const mountain = add(setting, faceted, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), -330, 0, 0);
-  mountain.rotation.y = Math.PI / 2; mountain.castShadow = false;
+  const land = buildSetting(t, heights, detail, kit), setting = land.setting;
 
-  const r = rng(42), tents: THREE.BufferGeometry[] = [];
-  const count = detail === 'full' ? 260 : 120;
-  while (tents.length < count) {
-    const angle = r() * Math.PI * 2, d = 80 + r() * 190;
-    const x = Math.cos(angle) * d * 1.15, z = Math.sin(angle) * d;
-    if ((x > 0 && Math.abs(z) < 16) || x < -170) continue;
-    const g = new THREE.ConeGeometry(4 + r() * 2.5, 4 + r() * 1.6, 4, 1);
-    g.rotateY(Math.PI / 4); g.scale(1.45, 1, 1); g.rotateY(r() * 0.8 - 0.4);
-    tents.push(at(g, x, 2, z));
-  }
-  merged(setting, tents, new THREE.MeshStandardMaterial({ color: '#6b4c38', roughness: 1, flatShading: true }));
-  root.add(setting);
+  // ---- Light
+  const sun = new THREE.DirectionalLight('#ffdcae', 4.2); sun.position.set(30, 27, 24); sun.castShadow = true; sun.shadow.mapSize.setScalar(detail === 'full' ? 2048 : 1024);
+  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 1, far: 95 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 3;
+  lights.add(sun, sun.target, new THREE.HemisphereLight('#b4c8e4', '#c79a69', 0.9));
+  const lampLight = new THREE.PointLight('#ffb05a', 9, 9, 1.7), fireLight = new THREE.PointLight('#ff8a3a', 14, 10, 1.8), arkLight = new THREE.PointLight('#ffdcaa', 9, 8, 1.5);
+  lampLight.position.set(LAMPSTAND.x * CUBIT, 1.75, LAMPSTAND.z * CUBIT - 0.45); fireLight.position.set(ALTAR.x * CUBIT, 2, 0); arkLight.position.set((ARK.x + 4.2) * CUBIT, 2.5, 0.9); lights.add(lampLight, fireLight, arkLight);
 
-  // Cloud over the tent (Ex 40:34), kept simple and still
-  const puff = canvasTexture(128, (c, n) => {
-    const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-    g.addColorStop(0, 'rgba(255,250,240,.85)'); g.addColorStop(1, 'rgba(255,250,240,0)');
-    c.fillStyle = g; c.fillRect(0, 0, n, n);
-  });
-  const cloud = new THREE.Group();
-  for (let i = 0; i < 22; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, opacity: 0.5, depthWrite: false }));
-    s.position.set(-25 + (r() - 0.5) * 40, 16 + r() * 8, (r() - 0.5) * 26);
-    s.scale.set(20 + r() * 12, 9 + r() * 5, 1); cloud.add(s);
-  }
-  setting.add(cloud);
-
-  // The guide: an invented educational helper, not a biblical person
-  const guide = new THREE.Group();
-  const robe = new THREE.MeshStandardMaterial({ map: canvasTexture(128, weave('#8a5a3a', '#3a2314'), [3, 3]), roughness: 1 });
-  const wrap = new THREE.MeshStandardMaterial({ color: '#e6d9bd', roughness: 1 });
-  const skin = new THREE.MeshStandardMaterial({ color: '#8d5a3b', roughness: 0.75 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1e130d', roughness: 0.8 });
-  add(guide, new THREE.LatheGeometry([[0, 0], [0.72, 0], [0.6, 0.9], [0.46, 1.9], [0.52, 2.6], [0.4, 2.95], [0.14, 3.1]].map(([x, y]) => new THREE.Vector2(x, y)), 22), robe);
-  add(guide, new THREE.TorusGeometry(0.48, 0.07, 8, 24), wrap, 0, 1.95, 0).rotation.x = Math.PI / 2;
-  const head = new THREE.Group(); head.position.y = 3.4; guide.add(head);
-  add(head, new THREE.SphereGeometry(0.27, 24, 18), skin).scale.set(0.9, 1.12, 0.96);
-  const veilCloth = add(head, new THREE.SphereGeometry(0.33, 24, 16, 0, Math.PI * 2, 0, 1.75), wrap, 0, 0.05, -0.06);
-  veilCloth.scale.set(1, 1.05, 1.02); veilCloth.rotation.x = -0.42;
-  add(head, new THREE.CylinderGeometry(0.3, 0.42, 0.55, 20, 1, true, Math.PI * 0.62, Math.PI * 1.76), wrap, 0, -0.2, -0.06);
-  add(head, new THREE.SphereGeometry(0.2, 16, 12, 0, Math.PI * 2, 1.45, 1.5), dark, 0, -0.1, 0.09);
-  add(head, new THREE.ConeGeometry(0.045, 0.12, 8), skin, 0, 0, 0.27);
-  const eyes = [-0.09, 0.09].map(x => add(head, new THREE.SphereGeometry(0.028, 8, 8), dark, x, 0.07, 0.235));
-  const arms = [-1, 1].map(s => {
-    const arm = new THREE.Group(); arm.position.set(s * 0.44, 2.75, 0);
-    add(arm, new THREE.CylinderGeometry(0.13, 0.2, 1.05, 12), robe, 0, -0.5, 0);
-    add(arm, new THREE.SphereGeometry(0.09, 10, 8), skin, 0, -1.08, 0);
-    arm.rotation.z = s * 0.16; guide.add(arm); return arm;
-  });
-  guide.position.set(44, 0, -4.5); root.add(guide);
-
-  // Light
-  const sun = new THREE.DirectionalLight('#ffe2b8', 3.1);
-  sun.position.set(26, 30, 20); sun.target.position.set(0, 0, 0);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(detail === 'full' ? 2048 : 1024);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 1, far: 90 });
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
-  lights.add(sun, sun.target, new THREE.HemisphereLight('#c7d9ec', '#a97f52', 1.15));
-  const lampLight = new THREE.PointLight('#ffb35c', 14, 9, 1.8);
-  lampLight.position.set(LAMPSTAND.x * CUBIT, 1.6, LAMPSTAND.z * CUBIT - 0.3);
-  const arkLight = new THREE.PointLight('#ffd9a0', 7, 6, 1.8);
-  arkLight.position.set((ARK.x + 2.5) * CUBIT, 2.6, 0);
-  lights.add(lampLight, arkLight);
-
-  const target = new THREE.Vector3(), local = new THREE.Vector3();
-  const update = (time: number, viewer: THREE.Vector3) => {
-    const flicker = 0.9 + Math.sin(time * 9) * 0.05 + Math.sin(time * 23) * 0.05;
-    lampFlames.forEach((f, i) => f.scale.setScalar(0.92 + Math.sin(time * 8 + i * 1.7) * 0.08));
-    altarFire.forEach((f, i) => { f.scale.y = 0.9 + Math.sin(time * 7 + i * 2) * 0.16; f.rotation.y = time * 0.7 + i; });
-    lampLight.intensity = 14 * flicker;
-    // The guide breathes, blinks and turns to face a visitor who comes near
-    guide.scale.y = 1 + Math.sin(time * 1.5) * 0.004;
-    const blink = time % 4.2 < 0.12 ? 0.12 : 1;
-    eyes.forEach(e => { e.scale.y = blink; });
-    arms[1].rotation.x = -0.35 + Math.sin(time * 0.9) * 0.07;
-    guide.getWorldPosition(target); local.copy(viewer).sub(target);
-    if (local.length() < 12) {
-      const want = Math.atan2(local.x, local.z);
-      const turn = Math.atan2(Math.sin(want - guide.rotation.y), Math.cos(want - guide.rotation.y));
-      guide.rotation.y += turn * 0.05;
-    }
+  const update = (time: number) => {
+    clock.value = time;
+    const flicker = 0.88 + Math.sin(time * 9) * 0.06 + Math.sin(time * 23.7) * 0.06; lampLight.intensity = 9 * flicker; fireLight.intensity = 14 * (0.8 + Math.sin(time * 11) * 0.1 + Math.sin(time * 17.3) * 0.1);
+    smoke.forEach((s, i) => { const k = (time * 0.07 + i / smoke.length) % 1; s.position.set(ALTAR.x + k * k * 9 + Math.sin(time * 0.4 + i) * k * 1.4, h + 1.6 + k * 15, Math.cos(time * 0.3 + i * 2) * k * 1.6); s.scale.setScalar(1.6 + k * 8.5); s.material.rotation = s.userData.spin + time * 0.05; s.material.opacity = Math.min(1, k * 6) * (1 - k) ** 1.4 * 0.34; });
+    wisps.forEach((s, i) => { const k = (time * 0.11 + i / wisps.length) % 1; s.position.set(INCENSE.x + Math.sin(time * 0.6 + i) * k * 0.25, INCENSE.height + 0.2 + k * 3.4, Math.cos(time * 0.5 + i) * k * 0.25); s.scale.setScalar(0.18 + k * 1.1); s.material.opacity = Math.min(1, k * 5) * (1 - k) * 0.30; });
+    land.update(time);
+    (water.material as THREE.MeshPhysicalMaterial).normalMap?.offset.set(time * 0.008, time * 0.005);
   };
-  return { root, model, setting, roof, guide, lights, update };
+  return { golden: [gold, wall], root, model, setting, roof, lights, furnishings, altarPosition: new THREE.Vector3(ALTAR.x * CUBIT, 1.6, 0), update };
 };
 
 export const disposeTree = (object: THREE.Object3D) => object.traverse(o => {
   const m = o as THREE.Mesh;
   if (m.geometry) m.geometry.dispose();
   (Array.isArray(m.material) ? m.material : [m.material]).filter(Boolean).forEach(mat => {
-    const map = (mat as THREE.MeshStandardMaterial).map;
-    if (map) map.dispose();
-    mat.dispose();
+    Object.values(mat).forEach(v => { if (v instanceof THREE.Texture) v.dispose(); }); mat.dispose();
   });
 });

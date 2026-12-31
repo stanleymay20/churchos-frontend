@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 
 const MODULES: [string, string, 'Open' | 'Needs server' | 'Planned'][] = [
+  ['The Morning They Said Enough', 'A story in the workshop, from Exodus 35 and 36', 'Open'],
   ['Holy Land Scene', 'Walk through the Tabernacle at Sinai', 'Open'],
   ['Bible lessons', 'Learn, reflect, apply and check what you know', 'Open'],
   ['Scripture memory', 'Short reviews, spaced over time', 'Open'],
@@ -17,11 +18,11 @@ const Home: React.FC = () => (
   <div className="page">
     <section className="grid items-center gap-6 py-6 md:grid-cols-2">
       <div>
-        <h1 className="text-3xl leading-tight sm:text-4xl">Walk where Exodus takes you</h1>
-        <p className="mt-4 max-w-prose text-lg text-linen/85">Step into the Tabernacle at Sinai, read the passage at each stop, and take it with you into the week.</p>
-        <div className="mt-6 flex flex-wrap gap-3"><Link to="/holy-land/tabernacle" className="btn">Enter the scene</Link><Link to="/learn/tabernacle" className="btn-quiet">Read the lesson</Link></div>
+        <h1 className="text-3xl leading-tight sm:text-4xl">The Morning They Said Enough</h1>
+        <p className="mt-4 max-w-prose text-lg text-linen/85">Walk into a busy workshop at Sinai. Watch the people, offer them something, and find out why they turn it down.</p>
+        <div className="mt-6 flex flex-wrap gap-3"><Link to="/episodes/enough" className="btn">Enter the camp</Link><Link to="/holy-land/tabernacle" className="btn-quiet">Walk the finished Tabernacle</Link></div>
       </div>
-      <img src="/tabernacle.jpg" width="960" height="600" alt="The tabernacle court at Sinai, with linen hangings, a bronze altar and a tent below a mountain" className="rounded-2xl" />
+      <img src="/morning.jpg" width="960" height="460" alt="A craftswoman and her loom under a goat-hair awning in the camp at Sinai" className="rounded-2xl" />
     </section>
     <h2 className="mb-3 mt-8 text-2xl">What is in ChurchOS</h2>
     <ul className="divide-y divide-linen/10">

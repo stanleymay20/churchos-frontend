@@ -1,0 +1,126 @@
+{
+ "seed": 1,
+ "shots": [
+  {
+   "until": 3,
+   "seconds": 4,
+   "short": 4,
+   "camera": {
+    "from": [
+     2.35,
+     1.2,
+     2.25
+    ],
+    "to": [
+     2.25,
+     1.15,
+     2.15
+    ],
+    "look": [
+     1.7,
+     1.15,
+     1.7
+    ]
+   },
+   "title": "What did it take to build the tabernacle?"
+  },
+  {
+   "until": 31,
+   "run": "{const s=window.__story;s.put(3.2,2.2);s.look(1.4,0);}",
+   "wait": 0.2,
+   "then": "window.__story.ask('show')",
+   "seconds": 10,
+   "camera": {
+    "from": [
+     3.1,
+     1.5,
+     2.7
+    ],
+    "to": [
+     2.7,
+     1.4,
+     2.45
+    ],
+    "look": [
+     1.6,
+     1.2,
+     1.7
+    ]
+   }
+  },
+  {
+   "seconds": 4.5,
+   "short": 3.5,
+   "quiet": true,
+   "camera": {
+    "from": [
+     -0.9,
+     1.6,
+     3.0
+    ],
+    "to": [
+     -1.4,
+     1.55,
+     2.4
+    ],
+    "look": [
+     -3.1,
+     1.35,
+     1.4
+    ]
+   },
+   "title": "Skilled women spun with their own hands.",
+   "small": "Exodus 35:25. The worker and the loom's pattern are our reconstruction."
+  },
+  {
+   "run": "{const s=window.__story;s.put(-3.8,-1.0);s.look(1.1,-.2)}",
+   "wait": 3.2,
+   "seconds": 4,
+   "short": 2.5,
+   "quiet": true,
+   "camera": {
+    "from": [
+     -3.8,
+     1.6,
+     -1.7
+    ],
+    "to": [
+     -4.3,
+     1.45,
+     -1.3
+    ],
+    "look": [
+     -6.5,
+     0.4,
+     0.6
+    ]
+   }
+  },
+  {
+   "run": "window.__story.finished()&&0",
+   "wait": 14,
+   "seconds": 7.5,
+   "short": 5,
+   "quiet": true,
+   "camera": {
+    "from": [
+     30,
+     1.65,
+     -2.4
+    ],
+    "to": [
+     26.4,
+     1.55,
+     -2.6
+    ],
+    "look": [
+     22.4,
+     1.2,
+     -2.9
+    ]
+   },
+   "title": "Blue, purple, scarlet, and fine linen.",
+   "small": "Exodus 27:16. The text does not say whose thread was used. In development."
+  }
+ ]
+}

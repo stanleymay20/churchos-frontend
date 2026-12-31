@@ -36,3 +36,13 @@ export const canWalk = (ax: number, az: number, bx: number, bz: number): boolean
   return !(blocked(ALTAR.x, 0, 3.5, 3.5) || blocked(BASIN.x, 0, 2, 2) || blocked(TABLE.x, TABLE.z, 1.8, 1.4)
     || blocked(LAMPSTAND.x, LAMPSTAND.z, 1.5, 1.3) || blocked(INCENSE.x, 0, 1.2, 1.2) || blocked(ARK.x, 0, 1.8, 2.2));
 };
+
+/** Is this spot inside a wall, a post line or a furnishing? For people who find their own way. */
+export const solid = (x: number, z: number): boolean => {
+  if (Math.abs(x - COURT.length / 2) < 0.9 && Math.abs(z) > COURT.gate / 2 - 1 && Math.abs(z) < COURT.width / 2 + 2) return true;
+  if (Math.abs(x + COURT.length / 2) < 1.2 && Math.abs(z) < COURT.width / 2 + 2) return true;
+  if (Math.abs(Math.abs(z) - COURT.width / 2) < 1.2 && Math.abs(x) < COURT.length / 2 + 0.9) return true;
+  if (x > TENT_WEST_X - 1.2 && x < TENT.doorX + 0.6 && Math.abs(Math.abs(z) - HALF_TENT) < 1.1) return true;
+  if (Math.abs(x - TENT_WEST_X) < 1.2 && Math.abs(z) < HALF_TENT) return true;
+  return !canWalk(x, z, x, z);
+};

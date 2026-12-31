@@ -1,7 +1,7 @@
 {
   "name": "churchos-frontend",
   "version": "1.0.0",
-  "description": "CHURCHOS™ Frontend - Sacred Operating System for Prophetic Church Governance",
+  "description": "CHURCHOS\u2122 Frontend - Sacred Operating System for Prophetic Church Governance",
   "private": true,
   "dependencies": {
     "@fontsource/cinzel": "^5.0.0",
@@ -26,7 +26,10 @@
     "format": "prettier --write src/**/*.{ts,tsx,js,jsx,json,css,md}",
     "type-check": "tsc --noEmit",
     "scripture": "node scripts/extract-scripture.js",
-    "test:e2e": "playwright test"
+    "status": "node scripts/status.js",
+    "test:e2e": "playwright test",
+    "build:signin": "BUILD_PATH=build-signin INLINE_RUNTIME_CHUNK=false REACT_APP_API_URL=http://127.0.0.1:8000 REACT_APP_FIREBASE_API_KEY=demo REACT_APP_FIREBASE_AUTH_DOMAIN=localhost REACT_APP_FIREBASE_PROJECT_ID=demo-churchos REACT_APP_FIREBASE_APP_ID=demo REACT_APP_FIREBASE_AUTH_EMULATOR=http://127.0.0.1:9099 react-scripts build",
+    "test:signin": "playwright test -c playwright.signin.config.ts"
   },
   "eslintConfig": {
     "extends": [
@@ -50,6 +53,7 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.63.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
@@ -100,7 +104,7 @@
     "typescript",
     "tailwind"
   ],
-  "author": "CHURCHOS™ Team",
+  "author": "CHURCHOS\u2122 Team",
   "license": "UNLICENSED",
   "jest": {
     "transformIgnorePatterns": [

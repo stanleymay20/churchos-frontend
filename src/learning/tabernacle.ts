@@ -1,3 +1,4 @@
+import guideLines from '../data/guide.tabernacle.json';
 import { Experience } from './types';
 
 export const tabernacle: Experience = {
@@ -23,7 +24,7 @@ export const tabernacle: Experience = {
   ],
   explanation: {
     beginner: [
-      'The tabernacle was a tent where God chose to live among his people. God said, “Let them make me a sanctuary, that I may dwell among them.”',
+      'The tabernacle was a tent where God chose to live among his people. God said, “Let them make me a sanctuary, that I may dwell among them.” (Exodus 25:8)',
       'People came in through one gate. First they met the altar, then the basin for washing, and then the tent.',
       'Inside the tent was a lamp, bread, and incense. Behind a veil was the ark. Christians read this as a picture that helps us understand Jesus, who opens the way to God.',
     ],
@@ -36,6 +37,12 @@ export const tabernacle: Experience = {
       'John 1:14 says the Word “lived among us”. The Greek verb is eskēnōsen, related to skēnē, tent, which is the word the Greek Old Testament uses for the tabernacle. In the same verse John speaks of seeing his glory, so many readers hear an echo of Exodus 40:34.',
       'Hebrews calls the earthly sanctuary “a copy and shadow of the heavenly things” (Hebrews 8:5) and “a symbol of the present age” (Hebrews 9:9). Its argument rests on contrast: repeated offerings and one offering, a closed way and a new and living way.',
       'Exodus 30:6 sets the incense altar before the veil. Hebrews 9:4 lists it with the Most Holy Place. Explanations include its function being tied to the ark, and a different sense of the Greek word. Work through both texts before settling on one.',
+    ],
+    pastoral: [
+      'Preach the purpose before the plan. Exodus 25:8 and 29:46 give God’s reason, so let the furnishings serve that sentence.',
+      'Guard against two errors: treating the tabernacle as a museum piece, or finding a secret meaning in every socket and board. Hebrews models restraint: “of which things we can’t speak now in detail” (Hebrews 9:5).',
+      'People may hear “the high priest alone” (Hebrews 9:7) as a word about their own exclusion. Bring them to Hebrews 4:14-16 before they leave.',
+      'Speak of Israel’s worship with respect. The tabernacle was a gift of God to Israel, and Jewish people read these chapters as living Scripture today.',
     ],
   },
   interpretations: [
@@ -72,7 +79,7 @@ export const tabernacle: Experience = {
     {
       id: 'gate', name: 'The gate', stand: [64, 0], look: [50, 3, 0],
       summary: 'One gate, on the east side, twenty cubits wide. Everyone who entered the court came this way.',
-      passages: ['Exodus 27:16', 'Exodus 27:18'],
+      passages: ['Exodus 27:13-16', 'Exodus 27:18'],
       basis: [
         { what: 'Gate 20 cubits wide, on the east, with four pillars; court 100 by 50 cubits, hangings 5 cubits high', kind: 'scripture', source: 'Exodus 27:13-18' },
         { what: 'One cubit shown as 0.45 metres', kind: 'inference', source: 'Ancient cubits varied, roughly 0.44 to 0.53 m' },
@@ -82,7 +89,7 @@ export const tabernacle: Experience = {
     {
       id: 'altar', name: 'The altar of burnt offering', stand: [33, 4], look: [22, 1.5, 0],
       summary: 'The first thing inside the gate. A lamb was offered here every morning and every evening.',
-      passages: ['Exodus 27:1-2', 'Exodus 29:42-46'],
+      passages: ['Exodus 27:1-2', 'Exodus 29:38-42'],
       basis: [
         { what: '5 by 5 cubits, 3 high, horns on the corners, overlaid with bronze', kind: 'scripture', source: 'Exodus 27:1-2' },
         { what: 'Exact distance from the gate', kind: 'inference', source: 'Exodus 40:29 says only “at the door of the tabernacle”' },
@@ -147,7 +154,7 @@ export const tabernacle: Experience = {
   reflection: [
     'God asked for a dwelling place among people who had already failed him. What does that tell you about him?',
     'Which stop on the route held your attention longest, and why?',
-    'Hebrews says “let’s draw near”. What makes that easy or hard for you at the moment?',
+    'Hebrews 10:22 says “let’s draw near”. What makes that easy or hard for you at the moment?',
   ],
   application: [
     'Set aside one quiet time this week to read Hebrews 10:19-25 slowly and pray through it.',
@@ -161,16 +168,10 @@ export const tabernacle: Experience = {
     'Compare Solomon’s temple in 1 Kings 6-8. What is kept, and what is larger?',
     'Talk through the interpretation questions with your pastor or study group.',
   ],
-  guide: [
-    { question: 'Who made all this?', reply: 'Exodus names two leaders: Bezalel of Judah and Oholiab of Dan, with every skilled person whose heart was stirred. I am an invented helper, so you will not find me in the text.', references: ['Exodus 31:1-6'] },
-    { question: 'Where did the gold come from?', reply: 'From the people. Men and women brought brooches, earrings, rings and armlets, and Exodus says their hearts were willing.', references: ['Exodus 35:20-22'] },
-    { question: 'Why only one gate?', reply: 'Exodus records one gate, on the east. It does not explain why there was only one, so be careful with anyone who says it does, including me.', references: ['Exodus 27:16'] },
-    { question: 'How sure are you about what I see?', reply: 'The measurements of the court, altars, table and ark come from Exodus. The basin’s size, the lampstand’s height and the look of the cherubim do not. Open “What this is based on” at each stop to check.', references: ['Exodus 25:9'] },
-    { question: 'What does this have to do with Jesus?', reply: 'Read John 1:14 and Hebrews 10:19-25 for yourself. John says the Word lived among us, and Hebrews speaks of a new and living way through the veil.', references: ['John 1:14', 'Hebrews 10:19-22'] },
-  ],
+  guide: guideLines,
   review: {
     theological: 'Not yet reviewed by a qualified theologian. Do not publish as approved teaching.',
     historical: 'Not yet reviewed by a historian or archaeologist.',
-    assets: 'All shapes and textures are generated by this project’s own code. No third-party 3D assets.',
+    assets: 'Every asset and its licence is listed in docs/ASSET_LICENSING.md.',
   },
 };

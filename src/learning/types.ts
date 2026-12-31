@@ -1,6 +1,6 @@
 /** The reusable biblical experience schema. A new scene supplies one of these. */
 export type Basis = 'scripture' | 'inference' | 'artistic';
-export type Level = 'beginner' | 'intermediate' | 'advanced';
+export type Level = 'beginner' | 'intermediate' | 'advanced' | 'pastoral';
 export interface Station {
   id: string; name: string; summary: string; passages: string[];
   basis: { what: string; kind: Basis; source: string }[];
@@ -17,6 +17,17 @@ export interface Experience {
   teachingOutline: string[]; crossReferences: { reference: string; note: string }[];
   stations: Station[]; questions: Question[]; reflection: string[]; application: string[];
   memoryVerses: string[]; furtherStudy: string[];
-  guide: { question: string; reply: string; references: string[] }[];
+  guide: { id: string; question: string; reply: string; references: string[] }[];
   review: { theological: string; historical: string; assets: string };
+}
+
+/** A focused study that belongs to an experience. Kept separate from the scene so it also works alone. */
+export interface Study {
+  id: string; title: string; aim: string; passages: string[];
+  /** What the text says, in our own words, each point with its reference. */
+  says: { point: string; reference: string }[];
+  /** How Christians have understood it. Always labelled as interpretation. */
+  interpretation: string[];
+  explanation: Record<Level, string>;
+  meditate: { reference: string; prompt: string }; practise: string; questions: Question[];
 }

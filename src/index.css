@@ -7,6 +7,8 @@
   body { @apply bg-ink text-linen font-body antialiased; min-height: 100vh; }
   h1, h2, h3 { @apply font-scroll text-balance; }
   :focus-visible { outline: 3px solid #ffb866; outline-offset: 2px; border-radius: 4px; }
+  /* Netlify adds a toolbar to previews, which the security policy leaves blank and in the way. */
+  [data-netlify-deploy-id] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -15,8 +17,11 @@
 @layer components {
   .page { @apply mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6; }
   .card { @apply rounded-2xl border border-linen/10 bg-tent p-5; }
+  .hud { @apply rounded-2xl border border-linen/15 bg-ink/90 text-linen; }
   .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-scroll-400 px-4 py-2 font-semibold text-ink transition-colors hover:bg-scroll-300 disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-quiet { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-linen/25 px-4 py-2 font-medium text-linen transition-colors hover:bg-linen/10 disabled:opacity-50; }
   .field { @apply w-full rounded-xl border border-linen/25 bg-ink px-3 py-2.5 text-base text-linen placeholder-linen/50; }
   .scripture { @apply border-l-2 border-scroll-400 pl-4 text-lg leading-relaxed; }
 }
+
+@keyframes appear { from { opacity: 0 } to { opacity: 1 } }
