@@ -10,6 +10,16 @@ Five different things are easily confused. **An emulator pass is not a device pa
 | Mobile AR | The model on a table through a phone | iPhone file is valid but **never opened on a phone**. Android **not tested** |
 | Anchored mixed reality | The model stays put while you walk around it | Anchor code written, **not tested** |
 
+## iPhone retest for Manna and the Workshop, 31 December 2026
+
+Stanley reported silence, trouble stopping and people who did not respond. The browser checks in `e2e/visit.spec.ts` use a touch viewport with Chromium and a controlled simulation clock. Only a listener can verify speaker output. The new controls apply to the two episodes in browser 3D.
+
+1. Open each preview in Safari. Tap **Test sound** before entering. Report separately whether you hear speech and whether the clip finishes or offers **Retry sound**. Check media volume and the current speaker or headphone route.
+2. Tap **Enter**. Listen for a full line. Test **Menu → Replay voice**. Mute, unmute, switch apps, return and continue. Check that voices never overlap and a failed recording leaves readable captions.
+3. Tap distant ground, then **Stop**. Stand still, pause and continue. Check for unwanted movement or an action at the old destination. Drag the round pad and release it.
+4. Tap a main character and then a passer-by. Ask the follow-up, try **End talk** mid-answer and start a different conversation. A local English voice may read the invented neighbour responses. Otherwise the response is text only.
+5. Record the scene, phone model, browser, OS, and the first step that failed. Do not send private account details.
+
 ## Expected by device
 
 | Device | Screen | VR | AR |

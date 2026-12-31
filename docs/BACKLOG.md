@@ -2,6 +2,8 @@
 
 Top item first. Move finished work to the handover, not here.
 
+Before expanding the episodes, follow the iPhone retest in DEVICE_COMPATIBILITY on the separate preview. Check audibility and controls on a physical device.
+
 1. **The Bread of the Morning, second pass.** It can be played from start to finish. Still wanted: AR, third person, quail in the evening (16:13), children who play, households that gather different amounts, a study at four levels like Episode One, a film, and a review of the wording. Try it on a phone first.
 2. Move the workshop onto `src/xr/explore.ts`, the shared walker that the manna scene uses, so that movement is written once. Add AR and third person to it. Existing tests must keep passing.
 3. `npm run scene:new -- --id <id>`: files, checks and tests for a new scene, always marked "not reviewed". Prove it on Solomon's temple and on Creation.

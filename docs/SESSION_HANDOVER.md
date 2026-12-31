@@ -1,10 +1,16 @@
 # Handover
 
-**Last updated:** 31 December 2026, second night cycle.
+**31 December 2026 · iPhone staging follow-up**
+
+This branch (`codex/iphone-sound-control`) starts at `eca516e4` on `feature/tabernacle-flagship`. Keep the preview separate from production. Review the changes since that commit before continuing on another branch. Check GitHub for current CI.
+
+Manna and Workshop share a testable voice player, touch controls and short scripted exchanges with neighbours. Stop cancels walking and queued actions. End talk interrupts a response. The Sabbath meal rules now reject two invalid actions even if called directly. See DEVICE_COMPATIBILITY for the physical retest. Phone audibility, performance and headset behaviour remain unverified. These changes do not approve the workshop or unlock Solomon’s temple.
+
+## Earlier handover, second night cycle
 
 **Done this session:** a new opening in which a gift is refused before anyone explains why; an event director with seeds; five small stories; evidence cards; spinning shown by hand; goats, herald and small talk; all findings of the due diligence review; tools that record films from the scene; the consequence engine with Exodus 16 as tested rules.
 
-**State:** CI passed on 3d529547, both runs. Later commits may only change notes: check. Counts: PRODUCTION_DASHBOARD.
+See PRODUCTION_DASHBOARD for counts.
 
 **Night cycle of 31 December:** The Bread of the Morning can be played. `src/manna/` holds the scene, `src/xr/explore.ts` the shared walker, `src/pages/MannaPage.tsx` the page.
 
@@ -17,7 +23,7 @@ The workshop had the same audit: thread held out to the smith met silence, and o
 **Known faults**
 - The manna scene has VR signs and captions, tried only in an emulator. It has no AR and no third person.
 - The people are not photorealistic. Cloth does not move by itself. A small fold stands out inside the visitor's elbow. The arms are half hidden behind an armful of firewood.
-- No phone or headset has been tested. Pictures are drawn by a processor here.
+- The earlier phone visit exposed defects. The revised build needs a physical retest.
 - In VR the visitor has hands only as the headset gives them: the new body is for the flat screen.
 - Nothing has been reviewed by a theologian or a historian.
 

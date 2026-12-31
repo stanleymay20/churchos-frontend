@@ -1,6 +1,6 @@
 /** Spatial sound. The wind and fire are synthesised here; the guide's voice is a recorded file. */
 export interface Sound {
-  context: AudioContext; setOn(on: boolean): void; isOn(): boolean; listen(x: number, y: number, z: number, fx: number, fz: number): void;
+  stopVoice(): void; context: AudioContext; setOn(on: boolean): void; isOn(): boolean; listen(x: number, y: number, z: number, fx: number, fz: number): void;
   play(url: string, at: [number, number, number]): Promise<{ time(): number; stop(): void; ended: Promise<void> }>; dispose(): void;
   /** A short sound at a place: a foot on sand, a hammer, wood set down, cloth. */
   tap(kind: 'step' | 'hammer' | 'wood' | 'cloth' | 'goat', at: [number, number, number], loud?: number): void;
@@ -34,20 +34,28 @@ export const createSound = (fire: [number, number, number]): Sound | null => {
   const fireGain = c.createGain(); fireGain.gain.value = 0.9; fireSource.connect(fireGain).connect(panner(fire, 2.2)).connect(ambience);
   const hiss = buffer(1, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
   let current: AudioBufferSourceNode | null = null;
+  let generation = 0;
+  const stopVoice = () => { generation++; current?.stop(); current = null; };
   return {
-    context: c, isOn: () => on,
+    stopVoice, context: c, isOn: () => on,
     duck: down => { if (on) ambience.gain.setTargetAtTime(down ? 0.26 : 0.55, c.currentTime, 0.25); },
-    setOn: value => { on = value; if (value) c.resume().catch(() => undefined); ambience.gain.linearRampToValueAtTime(value ? 0.55 : 0, c.currentTime + 0.6); },
+    setOn: value => { on = value; master.gain.value = value ? 1 : 0; if (!value) stopVoice(); if (value) c.resume().catch(() => undefined); ambience.gain.linearRampToValueAtTime(value ? 0.55 : 0, c.currentTime + 0.6); },
     listen: (x, y, z, fx, fz) => {
       const l = c.listener;
       if (l.positionX) { l.positionX.value = x; l.positionY.value = y; l.positionZ.value = z; l.forwardX.value = fx; l.forwardY.value = 0; l.forwardZ.value = fz; }
       else { l.setPosition(x, y, z); l.setOrientation(fx, 0, fz, 0, 1, 0); }
     },
     play: async (url, at) => {
-      current?.stop(); current = null;
-      await c.resume();
-      const response = await fetch(url); if (!response.ok) throw new Error('voice');
-      const data = await c.decodeAudioData(await response.arrayBuffer());
+      stopVoice();
+      const turn = generation, request = new AbortController();
+      const timer = window.setTimeout(() => request.abort(), 4000);
+      let data: AudioBuffer;
+      try {
+        const response = await fetch(url, { signal: request.signal });
+        if (!response.ok) throw new Error('voice');
+        data = await c.decodeAudioData(await response.arrayBuffer());
+      } finally { clearTimeout(timer); }
+      if (turn !== generation || !on || c.state !== 'running') throw new Error('Voice interrupted');
       const s = c.createBufferSource(), g = c.createGain(); s.buffer = data; g.gain.value = 1.5; s.connect(g).connect(panner(at, 3)).connect(master);
       const began = c.currentTime + 0.05; s.start(began); current = s;
       return { time: () => c.currentTime - began, stop: () => { try { s.stop(); } catch { /* already stopped */ } }, ended: new Promise<void>(resolve => { s.onended = () => resolve(); }) };
@@ -70,6 +78,6 @@ export const createSound = (fire: [number, number, number]): Sound | null => {
       const s = loop(hiss), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), d = c.createGain(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 5; g.gain.value = 0; l.frequency.value = 6.4; d.gain.value = 260; l.connect(d).connect(f.frequency); l.start();
       s.connect(f).connect(g).connect(panner(at, 1.2)).connect(ambience); return level => { g.gain.setTargetAtTime(level * 0.35, c.currentTime, 0.15); };
     },
-    dispose: () => { c.close().catch(() => undefined); },
+    dispose: () => { stopVoice(); c.close().catch(() => undefined); },
   };
 };

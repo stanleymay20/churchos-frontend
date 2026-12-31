@@ -25,3 +25,9 @@
 }
 
 @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
+
+.visit-stick { display: none; top: 46%; }
+@media (pointer: coarse) {
+  .visit-stick { display: grid; }
+  .visit-actions { max-height: 36dvh; overflow-y: auto; pointer-events: auto; }
+}

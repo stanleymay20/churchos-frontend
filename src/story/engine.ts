@@ -1,4 +1,6 @@
 /* eslint-disable no-loop-func -- the routines below are generators that never run in parallel */
+import { Speech, AudioStatus } from '../people/speech';
+import { Exchange, Neighbours, personHit, Role } from '../people/neighbours';
 import * as THREE from 'three';
 import cues from '../data/story.cues.json';
 import { act, Doing, face, go, Mind, Step, until, wait } from '../people/mind';
@@ -20,16 +22,17 @@ import { Thing, Things } from './things';
 import { BENCH, blockedAt, buildWorkshop, COILS, HEARTH, LOGS, LOOM, SPIN, STONE, STOOL, STORE } from './workshop';
 
 export type Name = 'guide' | 'weaver' | 'smith' | 'elder';
-export interface View {
+export interface View { walking: boolean; engaged: boolean; neighbour: Exchange | null;
   caption: Line | null; near: Who | null; ask: Line[]; holding: Thing | null; inspecting: boolean; canOffer: Who | null; look: Thing | null; canOpen: boolean; canGo: boolean; canFeed: boolean; atGate: boolean; wondering: { id: string; state: State }[]; place: Memory['place']; session: 'none' | 'vr' | 'ar'; third: boolean;
 }
 export interface StoryEngine {
   /** Something the visitor did outside the scene, such as opening a card. */ noticed(what: string): void;
   ask(id: string): void; question(text: string): void; offer(): void; putBack(): void; feed(): void; inspect(on: boolean): void; use(): void; addressNearest(): void; finished(): Promise<void>; back(): Promise<void>; replay(): void;
-  pause(on: boolean): void; setSound(on: boolean): void; third(on: boolean): void; enterVR(): Promise<void>; enterAR(overlay: HTMLElement, size: 'table' | 'life'): Promise<void>; arSize(kind: 'table' | 'life' | 'smaller' | 'larger'): number; dispose(): void;
+  pause(on: boolean): void; setSound(on: boolean): void; testSound(): void; retrySound(): void;
+  stop(): void; steer(forward: number, right: number): void; endTalk(): void; followUp(): void; third(on: boolean): void; enterVR(): Promise<void>; enterAR(overlay: HTMLElement, size: 'table' | 'life'): Promise<void>; arSize(kind: 'table' | 'life' | 'smaller' | 'larger'): number; dispose(): void;
   stats(): { calls: number; triangles: number; fps: number; frames: number[] }; state(): Record<string, unknown>; manual(on: boolean): void; step(dt: number): void; sim(dt: number): void; look(yaw: number, pitch: number): void; put(x: number, z: number): void; lab(name: string): void; camera(from: [number, number, number] | null, to?: [number, number, number]): void; log(): { t: number; what: string }[];
 }
-interface Options { onView(v: View): void; onFade(text: string | null): void; onSession(m: 'none' | 'vr' | 'ar'): void; reducedMotion: boolean; fullQuality: boolean; /** The same seed gives the same morning. */ seed: number; opening: 'a' | 'b' }
+interface Options { onAudio(s: AudioStatus): void; onView(v: View): void; onFade(text: string | null): void; onSession(m: 'none' | 'vr' | 'ar'): void; reducedMotion: boolean; fullQuality: boolean; /** The same seed gives the same morning. */ seed: number; opening: 'a' | 'b' }
 
 const CROWD: Look[] = [
   { tunic: '#8d7352', scarf: '#d9cbb0', sash: '#4c2f22' }, { tunic: '#6d5a48', scarf: '#8a4b34', sash: '#c9b185' }, { tunic: '#c9b48e', scarf: '#5b6b7a', sash: '#6a2b22' }, { tunic: '#4c5b63', scarf: '#d6c6a4', sash: '#8d6b3c' },
@@ -52,7 +55,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const skyLight = new THREE.HemisphereLight('#b9cdea', '#edc79c', 1.95); scene.add(sun, sun.target, skyLight);
 
   const people: Record<Name, Person> = { guide: new Person(helper, undefined, 1), weaver: new Person(crafts, { tunic: '#5f7aa6', scarf: 'striped', sash: '#a5522f' }, 2), smith: new Person(smithy, { tunic: '#8f7257', scarf: '#c9b48e', sash: '#3b2a20' }, 3), elder: new Person(elderBody || { ...farWoman, full: false }, elderBody ? undefined : CROWD[1], 4) };
-  const crowdSet = new Set<Person>(), crowd: { person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
+  const crowdSet = new Set<Person>(), crowd: { role: Role; person: Person; mind: Mind; load: THREE.Object3D | null; wait: number }[] = [];
   Object.values(people).forEach(p => place.add(p.object));
   let ground = new Ground(-32, -30, 44, 30, 0.25, blockedAt), memory: Memory = fresh();
   const things = new Things(), dist = (a: { x: number; z: number }, x: number, z: number) => Math.hypot(a.x - x, a.z - z);
@@ -69,7 +72,9 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(now * 100) / 100, what }); if (events.length > 600) events.shift(); director.tell(what); };
   const left: Partial<Record<Name, number>> = {}, eye = new THREE.Vector3(); let caption: Line | null = null, viewKey = '';
   const who = (n: Name) => n as Who;
-  const voices = new Voices('morning', cues as unknown as Cues, () => sound, l => { caption = l ? line(l.id) : null; if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => now);
+  const speech = new Speech(`${process.env.PUBLIC_URL || ''}/audio/morning/intro.mp3`, o.onAudio, () => sound);
+  const visitors = new Neighbours(() => wantSound);
+  const voices = new Voices('morning', cues as unknown as Cues, () => speech, l => { caption = l ? line(l.id) : null; if (l) visitors.end(); if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => now);
   const say = (n: Name, id: string) => { note(memory, id); if (id === 'building') canGo = true; const l = line(id); return voices.say(l, people[n]); };
   const toVisitor = (p: Person) => p.distance(visitor.x, visitor.z);
   const sees = (p: Person) => { const a = Math.atan2(visitor.x - p.x, visitor.z - p.z) - p.object.rotation.y; return Math.cos(a) > 0.15; };
@@ -82,7 +87,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
 
   // ---- What people do all morning, whether or not anyone is watching
   const heldFloor = new Set(['ate', 'ate2', 'ate3', 'sang', 'sang2', 'sang3', 'rows', 'rows2', 'green', 'green2', 'wood', 'bring', 'goaty', 'goatme', 'goatyou', 'e_look', 'e_welcome']);
-  const speak = (n: Name, id: string, reach = 18): Step => { let started = false, over = false; return () => { if (!started) { if (voices.now || talking || (chatting && !heldFloor.has(id)) || toVisitor(people[n]) > reach || memory.place !== 'camp') return true; started = true; people[n].act = people[n].act === 'carry' ? 'carry' : 'talk'; say(n, id).then(() => { over = true; if (people[n].act === 'talk') people[n].act = 'rest'; }); } return over; }; };
+  const speak = (n: Name, id: string, reach = 18): Step => { let started = false, over = false; return () => { if (!started) { if (visitors.current || voices.now || talking || (chatting && !heldFloor.has(id)) || toVisitor(people[n]) > reach || memory.place !== 'camp') return true; started = true; people[n].act = people[n].act === 'carry' ? 'carry' : 'talk'; say(n, id).then(() => { over = true; if (people[n].act === 'talk') people[n].act = 'rest'; }); } return over; }; };
   /** Small talk between people who know each other. Each piece is said once a visit, and never over someone else. */
   let chatting = false;
   function* banter(...ids: string[]): Doing { if (crying || chatting || heard(memory, ids[0]) || talking || voices.now || memory.place !== 'camp' || ids.some(i => minds[line(i).who as Name].busy && line(i).who !== line(ids[0]).who)) return; chatting = true; try { for (const id of ids) { const n = line(id).who as Name, q = people[n], other = people[ids.map(i => line(i).who as Name).find(m => m !== n) || n], from = q.gaze; if (talking) return; let first = true; yield during(speak(n, id), () => { if (first) { first = false; q.gaze = other.headAt(); } other.gaze = q.headAt(); }); yield wait(0.35); q.gaze = from; other.gaze = null; if (ids.indexOf(id) === ids.length - 1) { q.smile = other.smile = 0.6; yield wait(1.2); q.smile = other.smile = 0.1; } } } finally { chatting = false; } }
@@ -210,6 +215,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const layOnFire = () => { if (things.heldBy('visitor')?.id !== 'wood') return; things.put('wood'); shop.objects.wood.visible = false; shop.feed(); memory.fed = true; sound?.tap('wood', [HEARTH.x, 0.3, HEARTH.z], 0.8); record('visitor feeds the fire'); };
   let pending: { n: Name; ids: string[] } | null = null;
   const address = (n: Name, ids?: string[]) => {
+    visitors.end();
     const p = people[n], behind = !sees(p), away = left[n] ?? 0; let list = ids;
     if (!list) { const g = greet(memory, who(n), { behind, awayFor: away }); list = g ? (g === 'intro' ? ['intro', 'come'] : [g]) : voices.now && talking === n ? [] : []; }
     if (voices.now) { const cut = voices.now; voices.hush(); record(`interrupted ${cut.id}`); if (talking === n && ids && cut.who === n && !heard(memory, 'goon') && line(ids[0]).question && !['intro', 'come'].includes(cut.id)) list = ['goon', ...list]; }
@@ -221,15 +227,15 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   // ---- People further off
   const far = [farMan, farWoman, farWoman, farMan, farSmith], errands: Spot[] = [[14, -6], [12, 8], [21, 11], [26, -1], [-8, 6.5], [-9, -5], [1, -10], [9.5, -11], [29, 7], [29, -6.5], [16, 14.5], [-17, 3], [6, 16], [20, -13]];
   const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.2, 14), new THREE.MeshStandardMaterial({ color: '#9c7440', roughness: 1, normalMap: t.goatNormal }));
-  const addFar = (body: Body, look: Look, seed: number, day: (p: Person) => Doing, x: number, z: number, carry = false) => { const p = new Person(body, look, seed); p.object.position.set(x, 0, z); p.blocked = people.guide.blocked; const load = carry ? basket.clone() : null; if (load) place.add(load); place.add(p.object); crowdSet.add(p); crowd.push({ person: p, mind: new Mind(p, () => day(p)), load, wait: 0 }); return p; };
+  const addFar = (body: Body, look: Look, seed: number, day: (p: Person) => Doing, x: number, z: number, carry = false, role: Role = carry ? 'carrier' : 'neighbour') => { const p = new Person(body, look, seed); p.object.position.set(x, 0, z); p.blocked = people.guide.blocked; const load = carry ? basket.clone() : null; if (load) place.add(load); place.add(p.object); crowdSet.add(p); crowd.push({ role, person: p, mind: new Mind(p, () => day(p)), load, wait: 0 }); return p; };
   const roam = (seed: number, carry: boolean) => function* day(p: Person): Doing { let k = seed; for (;;) { do k = (k * (now - dawn < 32 ? 1 : 5) + 3) % errands.length; while (now - dawn < 32 && (errands[k][0] < 0) !== (p.x < 0)); // nobody crosses the opening
       if (carry) p.act = 'carry'; yield walk(p, errands[k][0], errands[k][1], 0.85 + (seed % 5) * 0.09, 0.6); yield wait(2 + (k * 3) % 9); } };
   const clear = errands.filter(([x]) => x < 0 || x > 13);
   for (let i = 0; i < (coarse ? 6 : 11); i++) addFar(far[i % far.length], CROWD[i % CROWD.length], 10 + i * 1.7, roam(i * 3 + 1, i % 3 === 0), ...clear[(i * 5) % clear.length], i % 3 === 0);
   const chat = (ox: number, oz: number, first: boolean) => function* day(p: Person): Doing { for (;;) { yield during(face(p, ox, oz), () => undefined); yield during(wait(3.4), () => { p.act = (Math.floor(now / 3.4) % 2 === 0) === first ? 'beckon' : 'rest'; p.gaze = new THREE.Vector3(ox, 1.5, oz); }); } };
   addFar(farMan, CROWD[2], 31, chat(12.9, -9.4, true), 11.8, -9.9); addFar(farWoman, CROWD[5], 32, chat(11.8, -9.9, false), 12.9, -9.4);
-  addFar(farWoman, CROWD[4], 33, function* cook(p): Doing { for (;;) { yield face(p, 14.8, 7.9); yield act(p, 'cloth', 9); yield wait(3); } }, 14.2, 7.3);
-  for (let i = 0; i < 3; i++) addFar(farChild, CROWD[(i * 3 + 4) % 8], 40 + i, function* play(p): Doing { let a = i * 2.1; for (;;) { a += 0.9; yield walk(p, 24.5 + Math.cos(a) * 2.7, 13.5 + Math.sin(a) * 2.2, 2.3 + i * 0.12, 0.7); if (Math.sin(a * 1.7 + i) > 0.93) yield wait(1.4); } }, 24 + i, 12.4 + i);
+  addFar(farWoman, CROWD[4], 33, function* cook(p): Doing { for (;;) { yield face(p, 14.8, 7.9); yield act(p, 'cloth', 9); yield wait(3); } }, 14.2, 7.3, false, 'cook');
+  for (let i = 0; i < 3; i++) addFar(farChild, CROWD[(i * 3 + 4) % 8], 40 + i, function* play(p): Doing { let a = i * 2.1; for (;;) { a += 0.9; yield walk(p, 24.5 + Math.cos(a) * 2.7, 13.5 + Math.sin(a) * 2.2, 2.3 + i * 0.12, 0.7); if (Math.sin(a * 1.7 + i) > 0.93) yield wait(1.4); } }, 24 + i, 12.4 + i, false, 'child');
 
   // ---- Goats. One of them would rather eat thread.
   const FIELD: Spot = [0.5, 11.5], goats = goatModel ? Array.from({ length: coarse ? 5 : 8 }, (_, i) => { const g = new Goat(goatModel, i * 1.37, i === 0 ? 0.62 : 0.88 + (i % 3) * 0.08, ['#ffffff', '#b98a62', '#f0dfc8', '#6f5a4a', '#ffffff', '#c9b79c', '#8b6a4d', '#fff4e2'][i]), at = ground.nearest(FIELD[0] + Math.cos(i * 2.4) * (1.5 + i * 0.42), FIELD[1] + Math.sin(i * 2.4) * (1 + i * 0.3)) || FIELD; g.object.position.set(at[0], 0, at[1]); g.object.rotation.y = i * 1.9; place.add(g.object); return g; }) : [], bite = new THREE.Group(); { const c = shop.objects.blue.clone(true); c.userData = {}; c.traverse(o => { o.userData = {}; }); c.scale.setScalar(0.8); c.rotation.x = 1.4; bite.add(c); bite.visible = false; place.add(bite); }
@@ -263,7 +269,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     p.act = 'call'; let over = !(dist(p, visitor.x, visitor.z) < 26); if (!over) { note(memory, 'cry'); chatting = true; voices.say(line('cry'), p).then(() => { over = true; }); }
     yield () => { (Object.values(people) as Person[]).forEach(q => { if (q.distance(p.x, p.z) < 18) q.gaze = p.headAt(); }); return over; }; chatting = false; Object.values(people).forEach(q => { q.gaze = null; }); p.act = 'rest'; crying = false; yield wait(1.2);
     yield walk(p, 1, -12.5, 1.3, 0.6); yield walk(p, -14, -7, 1.3, 0.8); yield walk(p, -24, 4, 1.3, 1); yield until(() => cryAt < Infinity); // once each morning
-  }, 30, -7.5);
+  }, 30, -7.5, false, 'caller');
 
   const settle = (again = false) => { // where everyone is when the morning begins
     dawn = now; if (again) seed += 1; chance = random(seed); director.reset(seed, now); order = [chance() > 0.5, chance() > 0.5]; voices.hush(); talking = null; things.reset(); memory = fresh(); shop.cover(); shop.objects.wood.visible = true; ledToStore = canGo = inspecting = false; raid = 'grazing'; owesThanks = false; chatting = false; crying = false; cryAt = now + 78 + chance() * 16; { const h = crowd.find(c => c.person === herald); h?.mind.drop(); } bite.visible = false; Object.keys(left).forEach(k => delete left[k as Name]);
@@ -288,14 +294,41 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     tell();
   };
   let after: (() => void) | null = null;
+  const stick = { forward: 0, right: 0 };
+  function stop() {
+    visitors.waitFor(null); keys.clear(); visitor.path = []; after = null; drag = null;
+    stick.forward = stick.right = 0;
+    tell();
+  }
+  function endTalk() {
+    visitors.end(); pending = null; metAt = now + 3;
+    if (talking) {
+      const p = people[talking];
+      minds[talking].drop(); p.gaze = null; p.face = null; p.aim = null;
+      p.act = things.heldBy(talking) ? 'carry' : 'rest';
+    }
+    talking = null; voices.hush(); tell();
+  }
   const choose = () => {
-    after = null;
+    stop();
     if (mode === 'ar') { anchorHere(); return; }
     const seen = ray.intersectObjects(place.children, true).filter(h => { for (let q: THREE.Object3D | null = h.object; q; q = q.parent) if (!q.visible) return false; return h.object !== shop.thread && !(h.object as THREE.Sprite).isSprite && !h.object.userData.ignore; })[0];
     if (seen) {
       const id = thingAt(seen.object), n = personAt(seen.object);
       if (id) { pick(id); return; }
-      if (n && n !== 'elder') { if (seen.distance < 4.2 || mode === 'vr') address(n); else { approach(people[n].x, people[n].z, 1.9); after = () => address(n); } return; }
+      const index = personHit(seen.object, crowd);
+      if (n === 'elder' || index >= 0) {
+        const p = n === 'elder' ? people.elder : crowd[index].person;
+        const visit = () => {
+          if (toVisitor(p) > 5) return;
+          endTalk();
+          const role = n === 'elder' ? 'elder' : crowd[index].role;
+          visitors.begin(p, role); tell();
+        };
+        if (toVisitor(p) <= 4) visit(); else { approach(p.x, p.z, 1.9); if (visitor.path.length) { visitors.waitFor(p); after = visit; } }
+        return;
+      }
+      if (n) { if (seen.distance < 4.2 || mode === 'vr') address(n); else { approach(people[n].x, people[n].z, 1.9); after = () => address(n); } return; }
       if (seen.object === shop.veil && dist(visitor, STORE.x, STORE.z) < 4.5) { openStore(); return; }
     }
     const p = ray.ray.intersectPlane(flat, hit) ? hit : null; if (!p || p.distanceTo(eye) > 45) return; place.worldToLocal(p); visitor.path = ground.path([visitor.x, visitor.z], [p.x, p.z]) || [];
@@ -308,7 +341,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const cancel = () => { drag = null; };
   el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); el.addEventListener('lostpointercapture', cancel);
   const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyR'];
-  const keydown = (e: KeyboardEvent) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (MOVES.includes(e.code)) { keys.add(e.code); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) use(); } else if (e.code === 'KeyT' && !e.repeat) address(nearest() || 'guide'); };
+  const keydown = (e: KeyboardEvent) => { if (paused || e.ctrlKey || e.metaKey || e.altKey) return; if (MOVES.includes(e.code)) { keys.add(e.code); e.preventDefault(); } else if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) use(); } else if (e.code === 'KeyT' && !e.repeat) address(nearest() || 'guide'); };
   const keyup = (e: KeyboardEvent) => keys.delete(e.code), blur = () => keys.clear();
   host.addEventListener('keydown', keydown); host.addEventListener('keyup', keyup); host.addEventListener('blur', blur);
 
@@ -320,8 +353,8 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const use = () => { const held = things.heldBy('visitor'), n = nearest(); if (held && n && !inspecting && takes(who(n), held.id)) { api.offer(); return; } if (held) { inspecting = !inspecting; tell(); return; } const th = looked(); if (th) { pick(th.id); return; } if (dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z)) { openStore(); return; } if (n) address(n); };
   const tell = () => {
     const near = talking ? who(talking) : nearest() ? who(nearest() as Name) : null, holding = things.heldBy('visitor'), quiet = !voices.now;
-    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' && takes(who(near), holding.id) ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, wondering: director.all(), place: memory.place, session: mode, third };
-    const key = JSON.stringify([v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.canFeed, v.atGate, v.wondering.map(x => x.state).join(), v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
+    const v: View = { walking: visitor.path.length > 0, engaged: Boolean(talking), neighbour: visitors.current, caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' && takes(who(near), holding.id) ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, wondering: director.all(), place: memory.place, session: mode, third };
+    const key = JSON.stringify([v.walking, v.engaged, v.neighbour, v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.canFeed, v.atGate, v.wondering.map(x => x.state).join(), v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
   };
 
   // ---- Headset and AR
@@ -351,29 +384,31 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const moveVisitor = (dt: number) => {
     let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); visitor.yaw += ((keys.has('ArrowLeft') || keys.has('KeyQ') ? 1 : 0) - (keys.has('ArrowRight') || keys.has('KeyR') ? 1 : 0)) * dt * 1.5;
     if (mode === 'vr') renderer.xr.getSession()?.inputSources.forEach((src, i) => { const a = src.gamepad?.axes; if (!a || a.length < 4) return; if (src.handedness === 'left') { if (Math.abs(a[3]) > 0.2) f -= a[3]; if (Math.abs(a[2]) > 0.2) s += a[2]; } else if (Math.abs(a[2]) > 0.7) { if (!turned[i]) { visitor.yaw -= Math.sign(a[2]) * Math.PI / 6; turned[i] = true; } } else turned[i] = false; });
+    f += stick.forward; s += stick.right;
     let dx = 0, dz = 0; const v = 1.75 * dt;
     if (f || s) { visitor.path = []; after = null; const h = mode === 'vr' ? camera.getWorldDirection(tmp).setY(0).normalize().clone() : forward(), n = Math.max(1, Math.hypot(f, s)); dx = (h.x * f - h.z * s) / n * v; dz = (h.z * f + h.x * s) / n * v; }
     else if (visitor.path.length) { const [x, z] = visitor.path[0], d = dist(visitor, x, z); if (d < 0.12 + v) { visitor.path.shift(); if (!visitor.path.length && after) { const go_ = after; after = null; go_(); } } else { dx = (x - visitor.x) / d * v; dz = (z - visitor.z) / d * v; } }
     const x0 = visitor.x, z0 = visitor.z; const way = dx || dz ? [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4].map(q => [dx * Math.cos(q) - dz * Math.sin(q), dx * Math.sin(q) + dz * Math.cos(q)].map(k => k * Math.cos(q * 0.8))).find(([a, b]) => free(visitor.x + a, visitor.z + b)) : null; // slide round what is in the way
-    if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if (!dx && !dz) { /* standing */ } else if (visitor.path.length) { visitor.path = []; if (after) { const go_ = after; after = null; go_(); } }
+    if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if (!dx && !dz) { /* standing */ } else if (visitor.path.length) stop();
     const moved = Math.hypot(visitor.x - x0, visitor.z - z0); visitor.still = moved > 0.0005 ? 0 : visitor.still + dt; walked += moved; bob += ((moved > 0.0005 && !o.reducedMotion && mode === 'none' ? 1 : 0) - bob) * Math.min(1, dt * 6); if (Math.floor(walked / 0.72) !== Math.floor((walked - moved) / 0.72)) sound?.tap('step', [visitor.x, 0.05, visitor.z], 0.35);
     pushed = moved; if (third) { avatar.object.position.set(visitor.x, 0, visitor.z); const turn = moved > 0.0005 ? Math.atan2(visitor.x - x0, visitor.z - z0) : avatar.object.rotation.y; avatar.object.rotation.y += Math.atan2(Math.sin(turn - avatar.object.rotation.y), Math.cos(turn - avatar.object.rotation.y)) * Math.min(1, dt * 8); }
   };
   let pushed = 0, metAt = 0;
   const meet = () => { // people notice when someone comes close, and only then
-    if (memory.place !== 'camp' || talking || voices.now || now - metAt < 1 || labOn) return;
+    if (visitors.current || memory.place !== 'camp' || talking || voices.now || now - metAt < 1 || labOn) return;
     (['weaver', 'smith'] as Name[]).forEach(n => { const p = people[n]; if (toVisitor(p) < 2.1 && visitor.still > 0.5 && !minds[n].busy && !talking && facing(p.x, p.z, 0.5) && (!memory.met.includes(who(n)) || (left[n] ?? 0) > 20)) { metAt = now; address(n); left[n] = 0; } });
     if (!memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.7 && facing(STORE.x, STORE.z, 0.35)) { const l = seeStore(memory, ledToStore); shop.draw(); record('visitor finds the store'); if (l || !heard(memory, 'explain')) minds.guide.interrupt(explain()); }
   };
   let ducked = false;
   const update = (dt: number) => {
     now += dt; clock.value = now; moveVisitor(dt); (['guide', 'weaver', 'smith'] as Name[]).forEach(n => { left[n] = toVisitor(people[n]) > 6 ? (left[n] ?? 0) + dt : talking === n || (left[n] ?? 0) < 20 ? 0 : left[n]; });
+    visitors.tick(dt, visitor.x, visitor.z, visitor.path.length > 0);
     director.tick(now); if (Boolean(voices.now) !== ducked) { ducked = Boolean(voices.now); sound?.duck(ducked); }
     silence += voices.now ? 0 : dt; voices.tick(); meet();
     if (mode === 'none') { const y = EYE + Math.sin(walked * 8.7) * 0.018 * bob; if (override) { rig.position.set(0, 0, 0); camera.position.copy(override.from); camera.lookAt(override.to); } else if (third) { const f = forward(); rig.position.set(0, 0, 0); camera.position.set(visitor.x - f.x * 2.7 + f.z * -0.45, Math.max(0.4, 1.75 - visitor.pitch * 2.2), visitor.z - f.z * 2.7 + f.x * 0.45); camera.rotation.set(visitor.pitch * 0.8 - 0.05, visitor.yaw, 0, 'YXZ'); } else { rig.position.set(visitor.x, 0, visitor.z); camera.position.set(0, y, 0); camera.rotation.set(visitor.pitch, visitor.yaw, 0, 'YXZ'); } } else if (mode === 'vr') { rig.position.set(visitor.x, 0, visitor.z); rig.rotation.y = visitor.yaw; }
     camera.updateWorldMatrix(true, false); camera.getWorldPosition(eye); if (third && mode === 'none') avatar.headAt(eye); const look = camera.getWorldDirection(tmp); sound?.listen(eye.x, eye.y, eye.z, look.x, look.z);
-    (Object.keys(people) as Name[]).forEach(n => { const p = people[n]; if (!p.object.visible) return; minds[n].update(dt); p.update(now, dt); footfalls(p); });
-    crowd.forEach(c => { if (!c.person.object.visible) return; const d = toVisitor(c.person), every = d < 14 ? 0 : d < 26 ? 0.034 : 0.07; c.wait += dt; if (c.wait < every) return; c.mind.update(c.wait); c.person.update(now, c.wait); c.wait = 0; if (c.load) { c.person.between(held); place.worldToLocal(held); c.load.position.copy(held); c.load.rotation.y = c.person.object.rotation.y; } footfalls(c.person); });
+    (Object.keys(people) as Name[]).forEach(n => { const p = people[n]; if (!p.object.visible) return; if (!visitors.holds(p)) minds[n].update(dt); p.update(now, dt); footfalls(p); });
+    crowd.forEach(c => { if (!c.person.object.visible) return; const d = toVisitor(c.person), every = d < 14 ? 0 : d < 26 ? 0.034 : 0.07; c.wait += dt; if (c.wait < every) return; if (!visitors.holds(c.person)) c.mind.update(c.wait); c.person.update(now, c.wait); c.wait = 0; if (c.load) { c.person.between(held); place.worldToLocal(held); c.load.position.copy(held); c.load.rotation.y = c.person.object.rotation.y; } footfalls(c.person); });
     if (memory.place === 'camp' && mode !== 'ar') herd(dt);
     if (mode === 'none') { // the visitor's own body: hands round whatever is held, seen from inside or from behind
       const mine = things.heldBy('visitor'); let at: THREE.Vector3 | null = null; if (mine) { if (third) { const a = avatar.object.rotation.y; at = grasp.set(visitor.x + Math.sin(a) * 0.34, 1.08, visitor.z + Math.cos(a) * 0.34); } else { camera.getWorldPosition(grasp); at = me.spot(grasp.clone(), visitor.yaw, visitor.pitch, grasp, { far: inspecting ? 0.45 : 0.56, low: inspecting ? 0.2 : 0.42 }); } }
@@ -426,6 +461,10 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   };
 
   const api: StoryEngine = {
+    stop, endTalk, steer: (f, s) => {
+      if (paused) return;
+      visitor.path = []; after = null; stick.forward = f; stick.right = s;
+    },
     noticed: what => { record(what); tell(); },
     ask: id => { const l = line(id), n = (l.who === 'herald' ? 'guide' : l.who) as Name, to = talking && (l.who === 'guide' || l.who === who(talking)) && toVisitor(people[n]) > 6 ? talking : n; if (memory.place === 'sanctuary' || toVisitor(people[n]) < 7) { if (memory.place === 'sanctuary') { voices.hush(); talking = 'guide'; people.guide.gaze = eye; people.guide.act = 'talk'; say('guide', id).then(() => { people.guide.act = 'rest'; talking = null; }); } else address(n, [id]); } else { talking = to; say(to, id).then(() => { if (talking === to) talking = null; }); } },
     question: text => { const n = (nearest() || talking || 'guide') as Name; api.ask(answer(memory, who(n), text)); },
@@ -433,20 +472,25 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     putBack: () => { const th = things.heldBy('visitor'); if (!th) return; const f = forward(); if (dist(visitor, th.home[0], th.home[2]) < 4) things.put(th.id); else things.put(th.id, [visitor.x + f.x * 0.8, 0.01, visitor.z + f.z * 0.8]); inspecting = false; record(`visitor puts down ${th.id}`); tell(); },
     feed: () => { if (things.heldBy('visitor')?.id !== 'wood') return; layOnFire(); if (toVisitor(people.smith) < 5 && !minds.smith.busy) address('smith', ['s_thanks']); tell(); },
     inspect: on => { inspecting = on; tell(); }, use, addressNearest: () => { const n = nearest(); if (n) address(n); },
-    finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { const go_ = () => { settle(true); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
-    pause: on => { paused = on; if (on) { keys.clear(); sound?.context.suspend().catch(() => undefined); } else { last = performance.now(); if (wantSound) sound?.context.resume().catch(() => undefined); } },
-    setSound: on => { wantSound = on; if (on && !sound) { sound = createSound([HEARTH.x, 0.4, HEARTH.z]); hum = sound?.whirr([SPIN.x, 1.1, SPIN.z]) || null; } sound?.setOn(on); },
+    finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { endTalk(); stop(); const go_ = () => { settle(true); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
+    pause: on => { paused = on; speech.pause(on); if (on) visitors.quiet(); if (on) { stop(); sound?.context.suspend().catch(() => undefined); } else { last = performance.now(); if (wantSound) sound?.context.resume().catch(() => undefined); } },
+    testSound: () => { void speech.test(); },
+    retrySound: () => { visitors.quiet(); void speech.retry(); },
+    followUp: () => { visitors.followUp(); tell(); },
+    setSound: on => { wantSound = on; speech.enable(on); if (!on) visitors.quiet(); try { if (on && !sound) { sound = createSound([HEARTH.x, 0.4, HEARTH.z]); hum = sound?.whirr([SPIN.x, 1.1, SPIN.z]) || null; } sound?.setOn(on);
+      } catch { sound?.dispose(); sound = null; } // native dialogue can still play
+    },
     third: on => { third = on; me.inside(!on); avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = visitor.yaw + Math.PI; tell(); },
     enterVR: async () => { await begin('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] }); },
     enterAR: async (overlay, size) => { const s = await begin('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'depth-sensing'], domOverlay: { root: overlay } } as XRSessionInit); setScale(size === 'life' ? 1 : 0.05); const space = await s.requestReferenceSpace('viewer'); source = (await s.requestHitTestSource?.({ space })) || null; },
     arSize: kind => setScale(kind === 'life' ? 1 : kind === 'table' ? 0.05 : scale * (kind === 'smaller' ? 0.8 : 1.25)),
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, frames: [...times] }),
-    state: () => ({ now, seed, opening, hands: things.heldBy('visitor') && mode === 'none' ? me.gap(grasp) : null, events: Object.fromEntries(director.all().map(x => [x.id, x.state])), visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
+    state: () => ({ neighbour: visitors.current, walking: visitor.path.length > 0, now, seed, opening, hands: things.heldBy('visitor') && mode === 'none' ? me.gap(grasp) : null, events: Object.fromEntries(director.all().map(x => [x.id, x.state])), visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
     manual: on => { manual = on; last = performance.now(); }, step: dt => { if (!paused) update(dt); draw(); }, sim: dt => { if (!paused) update(dt); }, look: (yaw, pitch) => { visitor.yaw = yaw; visitor.pitch = pitch; }, put: (x, z) => { visitor.x = x; visitor.z = z; visitor.path = []; }, camera: (from, to) => { override = from && to ? { from: new THREE.Vector3(...from), to: new THREE.Vector3(...to) } : null; if (!override) camera.rotation.set(0, 0, 0); }, log: () => [...events],
     lab: () => { labOn = true; voices.hush(); talking = null; const p = people.guide; things.put('coil1'); p.object.position.set(9.7, 0, 3.0); p.object.rotation.y = 0.9; p.act = 'rest'; memory.met.push('guide');
       minds.guide.restart(function* walkTest(): Doing { // the movement sequence asked for in the directive
         yield wait(3.5); yield during(wait(1.6), () => { p.gaze = eye; }); yield face(p, visitor.x, visitor.z); p.smile = 0.8; yield wait(0.8); p.smile = 0.2; p.gaze = null; yield* lift('guide', 'coil1'); yield walk(p, 6.3, 1.2, 1.0); yield walk(p, BENCH.x - 0.6, BENCH.z + 1.05, 1.1); p.gaze = eye; yield wait(1.6); p.gaze = null; yield* lay('guide', BENCH.x - 0.6, BENCH.top, BENCH.z); yield wait(0.8); yield walk(p, LOOM.x + 1.05, LOOM.z + 0.7); yield face(p, LOOM.x, LOOM.z + 0.7); for (;;) { yield act(p, 'cloth', 8); yield wait(2); } }); },
-    dispose: () => { renderer.setAnimationLoop(null); renderer.xr.getSession()?.end().catch(() => undefined); observer.disconnect(); voices.hush(); host.removeEventListener('keydown', keydown); host.removeEventListener('keyup', keyup); host.removeEventListener('blur', blur); sound?.dispose(); stage.dispose(); },
+    dispose: () => { visitors.end(); speech.dispose(); renderer.setAnimationLoop(null); renderer.xr.getSession()?.end().catch(() => undefined); observer.disconnect(); voices.hush(); host.removeEventListener('keydown', keydown); host.removeEventListener('keyup', keyup); host.removeEventListener('blur', blur); sound?.dispose(); stage.dispose(); },
   };
   tell(); renderer.setAnimationLoop(loop); return api;
 };

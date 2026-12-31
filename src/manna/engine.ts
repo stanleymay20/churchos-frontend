@@ -1,4 +1,6 @@
 /* eslint-disable no-loop-func -- the routines below are generators that never run in parallel */
+import { Speech, AudioStatus } from '../people/speech';
+import { Exchange, Neighbours, personHit } from '../people/neighbours';
 import * as THREE from 'three';
 import cues from '../data/story.manna.cues.json';
 import { begin, choose, Outcome, resume, Run } from '../consequence/engine';
@@ -16,13 +18,14 @@ import { buildSetting, makeKit } from '../xr/world';
 import { BED, blocked, buildCamp, FIELD, FIRE, JAR, MAT } from './camp';
 import { Deed, deedLabel, Line, line, NAME, QUESTIONS, Who } from './talk';
 
-export interface View { caption: Line | null; near: Who | null; ask: Line[]; deeds: Deed[]; day: number; hour: Camp['hour']; scoops: number; session: 'none' | 'vr'; done: boolean; outcomes: Outcome[]; chose: string[] }
+export interface View { walking: boolean; engaged: boolean; neighbour: Exchange | null; caption: Line | null; near: Who | null; ask: Line[]; deeds: Deed[]; day: number; hour: Camp['hour']; scoops: number; session: 'none' | 'vr'; done: boolean; outcomes: Outcome[]; chose: string[] }
 export interface MannaEngine {
   /** Presses a sign as a controller would. For tests. */ press(id: string): void;
-  deed(d: Deed, meant?: boolean): void; ask(id: string): void; replay(): void; pause(on: boolean): void; setSound(on: boolean): void; enterVR(): Promise<void>; dispose(): void;
+  deed(d: Deed, meant?: boolean): void; ask(id: string): void; replay(): void; pause(on: boolean): void; setSound(on: boolean): void; testSound(): void; retrySound(): void;
+  stop(): void; steer(forward: number, right: number): void; endTalk(): void; followUp(): void; enterVR(): Promise<void>; dispose(): void;
   state(): Record<string, unknown>; log(): { t: number; what: string }[]; manual(on: boolean): void; step(dt: number): void; sim(dt: number): void; put(x: number, z: number): void; look(yaw: number, pitch: number): void; camera(a: [number, number, number] | null, b?: [number, number, number]): void; stats(): { calls: number; triangles: number; fps: number };
 }
-interface Options { onView(v: View): void; onFade(text: string | null): void; reducedMotion: boolean; fullQuality: boolean; saved?: string }
+interface Options { onAudio(s: AudioStatus): void; onView(v: View): void; onFade(text: string | null): void; reducedMotion: boolean; fullQuality: boolean; saved?: string }
 const DAYS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
 
 export const createManna = async (host: HTMLElement, o: Options): Promise<MannaEngine> => {
@@ -52,7 +55,9 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
   const light = (dt: number) => { const l = LIGHT[run.world.hour], k = dt < 0 ? 1 : 1 - Math.exp(-0.8 * dt); dir.lerp(aim.set(...(l.dir as [number, number, number])), k); sun.color.lerp(tint.set(l.sun), k); sun.intensity += (l.power - sun.intensity) * k; fill.color.lerp(tint.set(l.sky), k); fill.groundColor.lerp(tint.set(l.low), k); fill.intensity += (l.fill - fill.intensity) * k; (scene.fog as THREE.Fog).color.lerp(tint.set(l.haze), k); sky.material.uniforms.sunPosition.value.copy(dir); sky.material.uniforms.rayleigh.value += (l.air - sky.material.uniforms.rayleigh.value) * k; sun.position.set(v.x, 0, v.z).add(aim.copy(dir).normalize().multiplyScalar(52)); sun.target.position.set(v.x, 0, v.z); };
 
   // ---- Speaking
-  const voices = new Voices('manna', cues as unknown as Cues, () => sound, l => { caption = l ? line(l.id) : null; if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => x.now());
+  const speech = new Speech(`${process.env.PUBLIC_URL || ''}/audio/manna/wake.mp3`, o.onAudio, () => sound);
+  const visitors = new Neighbours(() => wantSound);
+  const voices = new Voices('manna', cues as unknown as Cues, () => speech, l => { caption = l ? line(l.id) : null; if (l) visitors.end(); if (l) record(`says ${l.who}: ${l.id}`); tell(); }, () => x.now());
   const toVisitor = (p: Person) => p.distance(v.x, v.z);
   /** One line, spoken when nobody else is speaking. Waits its turn, and is dropped if the day has moved on. */
   function* say(id: string, facing = true): Doing { const l = line(id), p = people[l.who], day = run.world.day; yield until(() => !voices.now || run.world.day !== day, 20); if (run.world.day !== day || dark) return; let over = false; said.push(id); if (facing) yield turn(p); p.act = p.act === 'carry' ? 'carry' : 'talk'; voices.say(l, p).then(() => { over = true; if (p.act === 'talk') p.act = 'rest'; }); yield () => { p.gaze = x.eye; return over; }; p.gaze = null; }
@@ -99,7 +104,7 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
   const busy = { left: 0 };
   const deed = (d: Deed, meant = false) => {
     if (!deeds().includes(d) || busy.left > 0) return; const sixth = weekday(w()) === 6, before = run.outcomes.some(z => z.rule === 'foul');
-    if (d === 'gather') { const f = x.forward(); scoops += 1; busy.left = 1.15; stoopFor = 1.6; reachAt.set(v.x + f.x * 0.56 - f.z * 0.1, 0.08, v.z + f.z * 0.56 + f.x * 0.1); camp.taken(reachAt.x, reachAt.z); camp.carry(scoops); sound?.tap('cloth', [v.x + f.x, 0.1, v.z + f.z], 0.8); record(`gathers ${scoops}`); }
+    if (d === 'gather') { const f = x.forward(); scoops += 1; busy.left = 0.95; stoopFor = 1.6; reachAt.set(v.x + f.x * 0.56 - f.z * 0.1, 0.08, v.z + f.z * 0.56 + f.x * 0.1); camp.taken(reachAt.x, reachAt.z); camp.carry(scoops); sound?.tap('cloth', [v.x + f.x, 0.1, v.z + f.z], 0.8); record(`gathers ${scoops}`); }
     if (d === 'search') { searched = true; take('search'); tellAll('looked'); }
     if (d === 'sit') { take('wait'); camp.ground(false, true); tellAll('melted'); }
     if (d === 'measure') { take(scoops > 3 ? 'gatherMuch' : 'gatherLittle'); take('measure'); const lot = scoops > 3; scoops = 0; camp.carry(-1); camp.serve(4); sound?.tap('wood', [MAT.x, 0.1, MAT.z], 0.5); if (sixth) tellAll('twice', ...(foul() ? ['first'] : []), 'layup', before ? 'after' : 'new'); else tellAll(lot ? 'much' : 'little', ...(said.includes('leave') ? [] : ['leave'])); }
@@ -118,13 +123,36 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
     if (foul()) tellAll('smell'); else if (day === 6) tellAll('again'); if (day === 7) { if (run.outcomes.some(z => z.rule === 'unprepared' && z.step === run.actions.length - 1)) { opened = true; tellAll('shared', 'none'); } } tell();
   };
   const placeAll = () => { v.x = -0.7; v.z = 0.2; v.yaw = Math.PI; v.pitch = -0.05; v.path = []; ([['noa', 0.9, 3.4], ['elon', -2.6, 6.6], ['gran', -2.9, 2.9]] as [Who, number, number][]).forEach(([n, a, b]) => { people[n].object.position.set(a, 0, b); people[n].object.rotation.y = Math.PI; people[n].act = 'rest'; people[n].aim = null; people[n].gaze = null; people[n].smile = 0.25; people[n].stop(); }); minds.noa.restart(noaDay); minds.elon.restart(elonDay); minds.gran.restart(granDay); };
-  const attendTo = (n: Who) => { talking = n; people[n].smile = 0.7; minds[n].interrupt(listen(n)); tell(); };
+  const stop = () => { x.stop(); tell(); };
+  const endTalk = () => {
+    visitors.end();
+    queue.length = 0; talkingNow = false; family.restart(host_);
+    if (talking) { minds[talking].drop(); people[talking].face = null; people[talking].smile = 0.2; }
+    talking = null;
+    voices.hush();
+    names.forEach(n => { people[n].gaze = null; if (people[n].act === 'talk') people[n].act = 'rest'; });
+    tell();
+  };
+  const attendTo = (n: Who) => { endTalk(); talking = n; people[n].smile = 0.7; minds[n].interrupt(listen(n)); tell(); };
   function* listen(n: Who): Doing { const p = people[n]; p.stop(); yield face(p, v.x, v.z); let left = 7; yield dt => { p.gaze = (x.now() + n.length) % 5.6 > 4.6 ? null : x.eye; left -= p.speaking || voices.now ? 0 : dt; return left < 0 || toVisitor(p) > 3.8; }; p.gaze = null; p.smile = 0.2; if (talking === n) talking = null; }
-  const ask = (id: string) => { const l = line(id); if (voices.now) voices.hush(); queue.length = 0; family.restart(host_); record(`asks ${id}`); const p = people[l.who]; said.push(id); minds[l.who].interrupt((function* reply(): Doing { p.stop(); yield face(p, v.x, v.z); let over = false; p.act = 'talk'; voices.say(l, p).then(() => { over = true; if (p.act === 'talk') p.act = 'rest'; }); yield () => { p.gaze = x.eye; return over; }; yield* listen(l.who); })()); tell(); };
+  const ask = (id: string) => { const l = line(id); endTalk(); talking = l.who; record(`asks ${id}`); const p = people[l.who]; said.push(id); minds[l.who].interrupt((function* reply(): Doing { p.stop(); yield face(p, v.x, v.z); let over = false; p.act = 'talk'; voices.say(l, p).then(() => { over = true; if (p.act === 'talk') p.act = 'rest'; }); yield () => { p.gaze = x.eye; return over; }; yield* listen(l.who); })()); tell(); };
   const usable = (q: THREE.Object3D | null): string | null => { for (let z = q; z; z = z.parent) if (z.userData.use) return z.userData.use as string; return null; };
   const signs = createSigns(x.stage.scene, x.stage.camera); let sure = false;
   const tapped = (hit: THREE.Intersection): boolean => {
+    visitors.waitFor(null);
     const sign = signs.hit(hit.object); if (sign) { if (sign === 'keep' && !sure) { sure = true; showSigns(); } else { const d = sign as Deed; if (sign.startsWith('q_')) ask(sign); else deed(d, d === 'keep' && sure); sure = false; } return true; }
+    const index = personHit(hit.object, crowd);
+    if (index >= 0) {
+      const p = crowd[index].person;
+      const visit = () => {
+        if (toVisitor(p) > 5) return;
+        endTalk();
+        visitors.begin(p, rest() ? 'rest' : others[index][2] === 2 ? 'child' : early() ? 'gatherer' : 'home');
+        tell();
+      };
+      if (toVisitor(p) <= 4) visit(); else { x.walkTo(p.x, p.z, 1.8, visit); if (v.path.length) visitors.waitFor(p); }
+      return true;
+    }
     for (let q: THREE.Object3D | null = hit.object; q; q = q.parent) { const n = names.find(k => people[k].object === q); if (n) { x.walkTo(people[n].x, people[n].z, 1.7, () => attendTo(n)); return true; } }
     const u = usable(hit.object); if (!u) return false;
     if (u === 'field') { if (hit.distance < 3.2 && v.z > FIELD - 1.2) { const d = deeds().find(z => z === 'gather' || z === 'search'); if (d) { v.path = []; deed(d); return true; } } return false; }
@@ -139,25 +167,37 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
     if (!greeted && now > 1.2) { greeted = true; tellAll('wake'); } if (!ruled && w().day === 5 && v.z > 4.6) { ruled = true; tellAll('there', 'rule'); }
     voices.tick(); if (Boolean(voices.now) !== ducked) { ducked = Boolean(voices.now); sound?.duck(ducked); }
     light(dt); const f = x.eye, l = x.stage.camera.getWorldDirection(hold); sound?.listen(f.x, f.y, f.z, l.x, l.z);
-    family.update(dt); names.forEach(n => { minds[n].update(dt); people[n].update(now, dt); footfall(people[n]); }); crowd.forEach(c => { c.mind.update(dt); c.person.update(now, dt); footfall(c.person); });
+    visitors.tick(dt, v.x, v.z, v.path.length > 0);
+    if (talking && toVisitor(people[talking]) > 5) endTalk();
+    if (!visitors.current) family.update(dt); names.forEach(n => { minds[n].update(dt); people[n].update(now, dt); footfall(people[n]); }); crowd.forEach(c => { if (!visitors.holds(c.person)) c.mind.update(dt); c.person.update(now, dt); footfall(c.person); });
     camp.update(now, dt); stoopFor -= dt; stoop += ((stoopFor > 0 ? 1 : 0) - stoop) * Math.min(1, dt * 6); x.bend(stoop * 0.86);
     const mine = me.person.object, vr = x.mode() === 'vr'; mine.visible = !vr; if (!vr) { // both hands on the basket. To gather, one hand goes down to the ground and back
-      const carries = camp.basket.visible, down = busy.left > 0.3 && stoop > 0.15; if (carries) { x.stage.camera.getWorldPosition(hold); me.spot(hold, v.yaw, v.pitch, grasp, { right: -0.2 * stoop }); grasp.y = Math.max(0.3, grasp.y); }
+      const carries = camp.basket.visible, down = busy.left > 0.1 && stoop > 0.15; if (carries) { x.stage.camera.getWorldPosition(hold); me.spot(hold, v.yaw, v.pitch, grasp, { right: -0.2 * stoop }); grasp.y = Math.max(0.3, grasp.y); }
       me.update(now, dt, { x: v.x, z: v.z, yaw: v.yaw, moved: v.walked - walkedBefore, pitch: v.pitch, drop: o.reducedMotion ? 0 : stoop * 0.86, held: carries ? grasp : null, wide: 0.168, reach: down ? reachAt : null }); }
     walkedBefore = v.walked; if (camp.basket.visible) { if (vr) x.hands[0].getWorldPosition(hold); else hold.copy(grasp).setY(grasp.y - 0.1); camp.basket.position.lerp(hold, 1 - Math.exp(-22 * dt)); camp.basket.rotation.y = v.yaw; }
     if (now > tellAt) { tellAt = now + 0.2; tell(); }
   };
-  function showSigns() { const n = near(), day = weekday(w()), l: [string, string][] = x.mode() === 'vr' ? [...deeds().map(d => [d, d === 'keep' && sure ? 'Moses said to leave none until the morning. Press again to keep some' : deedLabel(d, day, w().hour)] as [string, string]), ...(n && !voices.now && !talkingNow ? QUESTIONS.filter(q => !said.includes(q)).slice(0, 2).map(q => [q, line(q).question as string] as [string, string]) : [])] : []; signs.show(l, v.x, v.z, v.yaw); signs.caption(x.mode() === 'vr' && caption ? `${NAME[caption.who]}: ${caption.text}` : ''); }
+  function questions(n: Who | null) {
+    return n && !visitors.current && !voices.now && !talkingNow
+      ? QUESTIONS.map(line).filter(l => l.who === n).sort((a,b) => Number(said.includes(a.id)) - Number(said.includes(b.id))).slice(0, 2)
+      : [];
+  }
+  function showSigns() { const n = talking || near(), day = weekday(w()), l: [string, string][] = x.mode() === 'vr' ? [...deeds().map(d => [d, d === 'keep' && sure ? 'Moses said to leave none until the morning. Press again to keep some' : deedLabel(d, day, w().hour)] as [string, string]), ...(questions(n).map(q => [q.id, q.question as string] as [string, string]))] : []; signs.show(l, v.x, v.z, v.yaw); signs.caption(x.mode() === 'vr' && caption ? `${NAME[caption.who]}: ${caption.text}` : ''); }
   function tell() {
-    const n = near(), view: View = { caption, near: n, ask: n && !voices.now && !talkingNow ? QUESTIONS.filter(q => !said.includes(q)).map(line).slice(0, 2) : [], deeds: deeds(), day: weekday(w()), hour: w().hour, scoops, session: x.mode(), done, outcomes: run.outcomes, chose: run.actions.map(a => manna.actions[a].label) };
-    const k = JSON.stringify([caption?.id, n, view.ask.map(q => q.id), view.deeds, view.day, view.hour, scoops, view.session, done, run.actions.length]); if (k !== key) { key = k; if (!view.deeds.includes('keep')) sure = false; o.onView(view); showSigns(); }
+    const n = talking || near(), view: View = { walking: v.path.length > 0, engaged: Boolean(talking || talkingNow), neighbour: visitors.current, caption, near: n, ask: questions(n), deeds: deeds(), day: weekday(w()), hour: w().hour, scoops, session: x.mode(), done, outcomes: run.outcomes, chose: run.actions.map(a => manna.actions[a].label) };
+    const k = JSON.stringify([view.walking, view.engaged, view.neighbour, caption?.id, n, view.ask.map(q => q.id), view.deeds, view.day, view.hour, scoops, view.session, done, run.actions.length]); if (k !== key) { key = k; if (!view.deeds.includes('keep')) sure = false; o.onView(view); showSigns(); }
   }
   camp.carry(0); camp.serve(0); camp.jar(false, 'nothing'); placeAll(); light(-1); x.start(); tell();
   return {
-    deed, ask, press: id => { signs.press(id, tapped); }, replay: () => { voices.hush(); queue.length = 0; family.restart(host_); talkingNow = false; run = begin(manna); scoops = 0; opened = done = searched = dark = greeted = ruled = false; said = []; camp.ground(true, false); camp.carry(0); camp.serve(0); camp.jar(false, 'nothing'); placeAll(); light(-1); greeted = false; record('replay'); tellAll('wake'); greeted = true; tell(); },
-    pause: on => { paused = on; x.pause(on); if (on) sound?.context.suspend().catch(() => undefined); else if (wantSound) sound?.context.resume().catch(() => undefined); },
-    setSound: on => { wantSound = on; if (on && !sound) sound = createSound([FIRE.x, 0.4, FIRE.z]); sound?.setOn(on); }, enterVR: x.enterVR, dispose: () => { voices.hush(); x.dispose(); sound?.dispose(); },
-    state: () => ({ now: x.now(), paused, stoop: Math.round(stoop * 100) / 100, hands: camp.basket.visible && x.mode() === 'none' ? me.gap(grasp) : null, reach: x.mode() === 'none' && busy.left > 0.3 ? me.gap(reachAt)[1] : null, visitor: { x: v.x, z: v.z, yaw: v.yaw }, day: weekday(w()), hour: w().hour, jar: w().jar, eaten: w().eaten, scoops, opened, done, dark, voice: voices.now?.id || null, deeds: deeds(), actions: run.actions, outcomes: run.outcomes.map(z => z.rule), grains: camp.grains.visible, signs: signs.list(), mode: x.mode(), people: Object.fromEntries(names.map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act }])) }),
+    stop, endTalk, steer: x.steer, deed, ask, press: id => { signs.press(id, tapped); }, replay: () => { endTalk(); stop(); voices.hush(); queue.length = 0; family.restart(host_); talkingNow = false; run = begin(manna); busy.left = stoop = stoopFor = scoops = 0; opened = done = searched = dark = greeted = ruled = false; said = []; camp.ground(true, false); camp.carry(0); camp.serve(0); camp.jar(false, 'nothing'); placeAll(); light(-1); greeted = false; record('replay'); tellAll('wake'); greeted = true; tell(); },
+    pause: on => { paused = on; speech.pause(on); if (on) visitors.quiet(); x.pause(on); if (on) sound?.context.suspend().catch(() => undefined); else if (wantSound) sound?.context.resume().catch(() => undefined); },
+    testSound: () => { void speech.test(); },
+    retrySound: () => { visitors.quiet(); void speech.retry(); },
+    followUp: () => { visitors.followUp(); tell(); },
+    setSound: on => { wantSound = on; speech.enable(on); if (!on) visitors.quiet(); try { if (on && !sound) sound = createSound([FIRE.x, 0.4, FIRE.z]); sound?.setOn(on);
+      } catch { sound?.dispose(); sound = null; } // native dialogue can still play
+    }, enterVR: x.enterVR, dispose: () => { visitors.end(); speech.dispose(); voices.hush(); x.dispose(); sound?.dispose(); },
+    state: () => ({ neighbour: visitors.current, walking: v.path.length > 0, now: x.now(), paused, stoop: Math.round(stoop * 100) / 100, hands: camp.basket.visible && x.mode() === 'none' ? me.gap(grasp) : null, reach: x.mode() === 'none' && busy.left > 0.1 ? me.gap(reachAt)[1] : null, visitor: { x: v.x, z: v.z, yaw: v.yaw }, day: weekday(w()), hour: w().hour, jar: w().jar, eaten: w().eaten, scoops, opened, done, dark, voice: voices.now?.id || null, deeds: deeds(), actions: run.actions, outcomes: run.outcomes.map(z => z.rule), grains: camp.grains.visible, signs: signs.list(), mode: x.mode(), people: Object.fromEntries(names.map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act }])) }),
     log: () => [...events], ...x.test,
   };
 };

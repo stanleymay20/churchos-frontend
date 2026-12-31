@@ -10,7 +10,7 @@ const state = (page: Page) => page.evaluate(() => (window as any).__manna.state(
 const at = async (page: Page, x: number, z: number, yaw: number, pitch = -0.4) => { await page.evaluate(([a, b, c, d]) => { const m = (window as any).__manna; m.put(a, b); m.look(c, d); }, [x, z, yaw, pitch]); await run(page, 1); };
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).first().click();
 const menu = (page: Page) => page.locator('[data-status]').getByRole('button', { name: 'Menu' }).first().click();
-const gather = async (page: Page, times: number) => { await at(page, 0, 8.5, Math.PI); for (let i = 0; i < times; i++) { await press(page, 'Gather'); await run(page, 1); } await at(page, -1.1, 3.9, 0); await press(page, 'Measure it'); await run(page, 1); };
+const gather = async (page: Page, times: number) => { await at(page, 0, 8.5, Math.PI); for (let i = 0; i < times; i++) { const before = (await state(page)).scoops; await press(page, 'Gather'); await run(page, 1); expect((await state(page)).scoops).toBe(before + 1); } await at(page, -1.1, 3.9, 0); await press(page, 'Measure it'); await run(page, 1); };
 const night = async (page: Page) => { await at(page, 1.2, 0.8, 0); await press(page, 'Sleep until morning'); await run(page, 6); };
 const colours = (page: Page) => page.evaluate(async () => { const m = (window as any).__manna; m.step(0.01); const c = document.querySelector('canvas')!, o = document.createElement('canvas'); o.width = 64; o.height = 36; const x = o.getContext('2d')!; x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data, s = new Set<number>(); for (let i = 0; i < d.length; i += 4) s.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return s.size; });
 

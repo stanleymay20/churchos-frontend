@@ -18,9 +18,18 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
   let now = 0, lower = 0, paused = false, manual = false, mode: 'none' | 'vr' = 'none', after: (() => void) | null = null, bob = 0, override: [THREE.Vector3, THREE.Vector3] | null = null;
   const forward = () => new THREE.Vector3(-Math.sin(visitor.yaw), 0, -Math.cos(visitor.yaw)), far = (x: number, z: number) => Math.hypot(visitor.x - x, visitor.z - z);
   const facing = (x: number, z: number, least = 0.4) => { const d = far(x, z) || 1, f = forward(); return ((x - visitor.x) * f.x + (z - visitor.z) * f.z) / d > least; };
-  const walkTo = (x: number, z: number, gap = 0, then: (() => void) | null = null) => { const d = far(x, z), k = Math.max(0, (d - gap) / (d || 1)); visitor.path = o.ground.path([visitor.x, visitor.z], [visitor.x + (x - visitor.x) * k, visitor.z + (z - visitor.z) * k]) || []; after = then; if (!visitor.path.length && then) { after = null; then(); } };
+  const stick = { forward: 0, right: 0 };
+  const stop = () => {
+    visitor.path = []; after = null; keys.clear(); drag = null;
+    stick.forward = stick.right = 0;
+  };
+  const steer = (forward: number, right: number) => {
+    if (paused) return;
+    visitor.path = []; after = null; stick.forward = forward; stick.right = right;
+  };
+  const walkTo = (x: number, z: number, gap = 0, then: (() => void) | null = null) => { const d = far(x, z), k = Math.max(0, (d - gap) / (d || 1)); visitor.path = o.ground.path([visitor.x, visitor.z], [visitor.x + (x - visitor.x) * k, visitor.z + (z - visitor.z) * k]) || []; after = then; if (!visitor.path.length) { after = null; if (d <= gap + 0.3) then?.(); } };
   const shown = (x: THREE.Object3D) => { for (let q: THREE.Object3D | null = x; q; q = q.parent) if (!q.visible) return false; return true; };
-  const choose = () => { after = null; const hit = ray.intersectObjects(scene.children, true).filter(h => shown(h.object) && !(h.object as THREE.Sprite).isSprite && !h.object.userData.ignore)[0]; if (hit && o.tapped(hit)) return; const p = ray.ray.intersectPlane(flat, spot); if (p && p.distanceTo(eye) < 45) walkTo(p.x, p.z); };
+  const choose = () => { stop(); const hit = ray.intersectObjects(scene.children, true).filter(h => shown(h.object) && !(h.object as THREE.Sprite).isSprite && !h.object.userData.ignore)[0]; if (hit && o.tapped(hit)) return; const p = ray.ray.intersectPlane(flat, spot); if (p && p.distanceTo(eye) < 45) walkTo(p.x, p.z); };
 
   let drag: { x: number; y: number; moved: number } | null = null;
   const down = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; el.setPointerCapture?.(e.pointerId); };
@@ -44,12 +53,13 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
   const travel = (dt: number) => {
     let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); visitor.yaw += ((keys.has('ArrowLeft') || keys.has('KeyQ') ? 1 : 0) - (keys.has('ArrowRight') || keys.has('KeyR') ? 1 : 0)) * dt * 1.5;
     if (mode === 'vr') renderer.xr.getSession()?.inputSources.forEach((src, i) => { const a = src.gamepad?.axes; if (!a || a.length < 4) return; if (src.handedness === 'left') { if (Math.abs(a[3]) > 0.2) f -= a[3]; if (Math.abs(a[2]) > 0.2) s += a[2]; } else if (Math.abs(a[2]) > 0.7) { if (!turned[i]) { visitor.yaw -= Math.sign(a[2]) * Math.PI / 6; turned[i] = true; } } else turned[i] = false; });
+    f += stick.forward; s += stick.right;
     let dx = 0, dz = 0; const v = 1.75 * dt, arrive = () => { const go = after; after = null; go?.(); };
     if (f || s) { visitor.path = []; after = null; const h = mode === 'vr' ? camera.getWorldDirection(tmp).setY(0).normalize().clone() : forward(), n = Math.max(1, Math.hypot(f, s)); dx = (h.x * f - h.z * s) / n * v; dz = (h.z * f + h.x * s) / n * v; }
     else if (visitor.path.length) { const [x, z] = visitor.path[0], d = far(x, z); if (d < 0.12 + v) { visitor.path.shift(); if (!visitor.path.length) arrive(); } else { dx = (x - visitor.x) / d * v; dz = (z - visitor.z) / d * v; } }
     const x0 = visitor.x, z0 = visitor.z, open = (x: number, z: number) => o.ground.free(x, z) && o.free(x, z);
     const way = dx || dz ? [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4].map(q => [dx * Math.cos(q) - dz * Math.sin(q), dx * Math.sin(q) + dz * Math.cos(q)].map(k => k * Math.cos(q * 0.8))).find(([a, b]) => open(visitor.x + a, visitor.z + b)) : null;
-    if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if ((dx || dz) && visitor.path.length) { visitor.path = []; arrive(); }
+    if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if ((dx || dz) && visitor.path.length) { stop(); }
     const moved = Math.hypot(visitor.x - x0, visitor.z - z0), before = Math.floor(visitor.walked / 0.72); visitor.still = moved > 0.0005 ? 0 : visitor.still + dt; visitor.walked += moved; if (Math.floor(visitor.walked / 0.72) !== before) o.stepped(); bob += ((moved > 0.0005 && !o.reducedMotion && mode === 'none' ? 1 : 0) - bob) * Math.min(1, dt * 6);
   };
   const update = (dt: number) => {
@@ -64,8 +74,8 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
   };
   return {
     /** Bend down, in metres. */ bend: (d: number) => { lower = o.reducedMotion ? 0 : d; },
-    stage, visitor, eye, forward, far, facing, walkTo, hands, enterVR, mode: () => mode, start: () => renderer.setAnimationLoop(loop), now: () => now,
-    pause: (on: boolean) => { paused = on; if (on) keys.clear(); else last = performance.now(); },
+    stop, steer, stage, visitor, eye, forward, far, facing, walkTo, hands, enterVR, mode: () => mode, start: () => renderer.setAnimationLoop(loop), now: () => now,
+    pause: (on: boolean) => { paused = on; if (on) stop(); else last = performance.now(); },
     test: { manual: (on: boolean) => { manual = on; last = performance.now(); }, step: (dt: number) => { if (!paused) update(dt); renderer.render(scene, camera); }, sim: (dt: number) => { if (!paused) update(dt); }, put: (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.path = []; }, look: (yaw: number, pitch: number) => { visitor.yaw = yaw; visitor.pitch = pitch; }, camera: (a: [number, number, number] | null, b?: [number, number, number]) => { override = a && b ? [new THREE.Vector3(...a), new THREE.Vector3(...b)] : null; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps }) },
     dispose: () => { renderer.setAnimationLoop(null); renderer.xr.getSession()?.end().catch(() => undefined); observer.disconnect(); host.removeEventListener('keydown', keydown); host.removeEventListener('keyup', keyup); host.removeEventListener('blur', blur); stage.dispose(); },
   };
