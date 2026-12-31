@@ -94,3 +94,43 @@ test('a neighbour outside the main cast responds, answers and lets the visitor l
   await control('End talk').tap();
   await expect(page.getByText(/The little flakes/)).toHaveCount(0);
 });
+
+test('each gatherer reaches the sand, deposits food in a bowl and brings it home', async ({ page }) => {
+  await page.addInitScript(() => {
+    let game: any;
+    Object.defineProperty(window, '__manna', { configurable: true, get: () => game, set: v => { game = v; game?.manual(true); } });
+  });
+  await page.goto('/episodes/manna');
+  await page.getByRole('button', { name: 'Enter without sound' }).tap({ timeout: 180000 });
+  const result = await page.evaluate(async () => {
+    const m = (window as any).__manna;
+    const tracks = m.state().harvest.map(() => ({ low: 2, deposits: 0, missing: false, last: 0, carried: false }));
+    for (let frame = 0; frame < 2400; frame++) {
+      m.sim(0.05);
+      await Promise.resolve();
+      m.state().harvest.forEach((b: any, i: number) => {
+        const a = tracks[i];
+        if (!b.parked && (!b.visible || b.grip > 0.02)) a.missing = true;
+        if (b.phase >= 0.38 && b.phase <= 0.45) a.low = Math.min(a.low, b.height);
+        if (a.last < 0.8 && b.phase >= 0.8 && b.over < 0.155 && b.clearance > 0) a.deposits++;
+        if (b.visible && b.returning && b.fill === 1) a.carried = true;
+        a.last = b.phase;
+      });
+    }
+    const { harvest, actions, scoops } = m.state();
+    return { tracks, harvest, actions, scoops };
+  });
+  expect(result.tracks.length).toBeGreaterThanOrEqual(6);
+  for (const [i, a] of result.tracks.entries()) {
+    expect(a.missing).toBe(false);
+    expect(a.low).toBeGreaterThan(-0.02);
+    expect(a.low).toBeLessThan(0.07);
+    expect(a.deposits).toBeGreaterThanOrEqual(2);
+    expect(a.deposits).toBeLessThanOrEqual(5);
+    expect(a.carried).toBe(true);
+    expect(result.harvest[i].parked).toBe(true);
+  }
+  expect(new Set(result.tracks.map((a: any) => a.deposits)).size).toBeGreaterThan(1);
+  expect(result.actions).toEqual([]);
+  expect(result.scoops).toBe(0);
+});

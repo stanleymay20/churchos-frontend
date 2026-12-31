@@ -1,5 +1,13 @@
 # Handover
 
+**31 December 2026 · Gathering manna by hand**
+
+Use the existing phone preview branch. In the interactive morning watch Elon or a neighbour from the side for a minute. In Watch as a movie seek to 00:41 for the close shot. See DEVICE_COMPATIBILITY for the retest. Check the current commit's CI separately.
+
+In `src/manna/gather.ts` the vessel follows the left palm. A pinch of manna travels from the right fingers into the bowl. The grounded pose and wrist targets are in `src/people/person.ts`. Both interactive visitors and film viewers see the same gathering movement. Interactive neighbours have finite tasks in `src/manna/engine.ts`. They select patches, return to their own tent area, lower the vessel, let go and stand up. Film positions are staged separately so seeking works. The visitor's own basket follows their grip directly.
+
+All props, gait, family assignments, timing and scoop counts are artistic choices. The counters illustrate physical work. They do not measure omers or change the player's results. On the Sabbath nobody gathers. A phone-sized browser test in `e2e/visit.spec.ts` checks contacts, visible bowls, return, release and the untouched inventory. The day transition test checks that food and vessels from the previous day have cleared. Independent historical and theological reviews and a physical device pass are outstanding.
+
 **31 December 2026 · Watch as a movie**
 
 On the phone preview, open `/episodes/manna/watch` or choose **Watch as a movie** beside the Exodus 16 entry on the Bible path. The film lasts 2 minutes 38 seconds and follows one imagined household. It tells a selection of events and includes summaries. The full 36 verses can be read separately. No actions are written to the interactive episode. This is the first chapter film. Other chapters still need their own script, assets and direction.

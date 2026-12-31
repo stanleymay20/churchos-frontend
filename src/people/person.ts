@@ -58,6 +58,12 @@ const v = () => new THREE.Vector3(), wrap = (a: number) => Math.atan2(Math.sin(a
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 export class Person {
+  // Normalised weights from the gathering sequence. The walking rig is unchanged
+  // for people without a bowl.
+  harvest: { bend: number; reach: number; pour: number; carry: number } | null = null;
+  get scale() { return this.size; }
+  private hipZ = 0;
+  private gatherPoint = v();
   object = new THREE.Group(); act: Act = 'rest'; aim: THREE.Vector3 | null = null; gaze: THREE.Vector3 | null = null; /** Something held in a hand whatever else the person is doing. */ holds: Partial<Record<'L' | 'R', Grip>> = {}; /** A place in the world that a hand goes to, whatever else is happening. */ reachTo: Partial<Record<'L' | 'R', { at: THREE.Vector3; grip: Grip }>> = {}; smile = 0; nod = 0; shake = 0; surprise = 0; face: number | null = null;
   speed = 0; pace = 1.15; goal: THREE.Vector2 | null = null; phase: number; holding: THREE.Object3D | null = null; blocked: (x: number, z: number, self: Person) => [number, number] = () => [0, 0]; strike = 0; steps = 0;
   private bones: Record<string, THREE.Bone> = {}; private rest: Record<string, THREE.Quaternion> = {}; private model: Record<string, THREE.Quaternion> = {}; private at: Record<string, THREE.Vector3> = {};
@@ -75,7 +81,7 @@ export class Person {
     });
     this.fine = Boolean(this.bones.f21L); if (this.fine) for (const s of ['L', 'R']) { this.at[`knuckle${s}`] = [2, 3, 4, 5].reduce((a, i) => a.add(this.at[`f${i}1${s}`]), v()).multiplyScalar(0.25); this.at[`thumb${s}`] = this.at[`f12${s}`].clone(); }
     this.worldScale = this.bones.chest.getWorldScale(v()).y;
-    this.leg = this.at.thighL.y - this.at.footL.y; this.size = this.at.armL.y / 1.42; this.hipY = this.bones.hips.position.y;
+    this.leg = this.at.thighL.y - this.at.footL.y; this.size = this.at.armL.y / 1.42; this.hipY = this.bones.hips.position.y; this.hipZ = this.bones.hips.position.z;
   }
   get x() { return this.object.position.x; } get z() { return this.object.position.z; }
   get speaking() { return Boolean(this.clock); }
@@ -97,6 +103,29 @@ export class Person {
     QT.copy(QC).multiply(QI.copy(this.model.chest).invert()); this.chestTurn.copy(QT); this.chestAt.copy(P); // how the chest has turned since it was modelled, in the world
     const root = A.copy(this.at[`arm${side}`]).sub(this.at.chest).multiplyScalar(n).applyQuaternion(QT).add(P);
     const point = B.set(s * hand[0] * k, (this.at.armL.y - this.at.chest.y) * 0.92 * n + hand[1] * k, hand[2] * k).applyQuaternion(QT).add(P);
+    const gathering = this.harvest;
+    if (gathering) {
+      // Wrist targets in the grounded body frame. The left arm keeps the
+      // vessel clear of the bent knee. The right traces an arc over its rim.
+      const { bend, reach, pour, carry } = gathering;
+      const bob = Math.sin(this.phase * 2) * this.speed * 0.012;
+      const sideShift = 0.32 - 0.14 * carry + 0.055 * bend;
+      const high = 1.075 - 0.65 * bend + bob, out = 0.315 + 0.14 * bend;
+      const q = this.gatherPoint;
+      if (side === 'L') q.set(sideShift, high, out);
+      else {
+        q.set(-0.2 - 0.08 * carry, 0.97 + 0.105 * carry + bob - 0.31 * bend, 0.19 + 0.125 * carry + 0.17 * bend);
+        q.lerp(W2.set(-0.19, 0.115, 0.495), reach);
+        q.lerp(W2.set(sideShift - 0.23, high + 0.18, out + 0.02), pour);
+        q.y += 0.075 * Math.sin(Math.PI * pour);
+      }
+      // Two hands descend together when the bowl is set down at the tent.
+      if (carry && bend) q.lerp(W2.set(side === 'L' ? 0.18 : -0.28, 0.18, 0.48), bend * carry);
+      point.copy(this.object.localToWorld(q.multiplyScalar(this.size)));
+      hand[3] = side === 'R' && !carry ? 0.36 : 0.72;
+      hand[4] = side === 'L' ? -0.22 : -0.2 + 0.38 * reach;
+      hand[5] = side === 'R' && !carry ? (pour > 0.85 ? 'loose' : 'pinch') : 'cradle';
+    }
     const upper = this.at[`fore${side}`].distanceTo(this.at[`arm${side}`]) * n, lower = this.at[`hand${side}`].distanceTo(this.at[`fore${side}`]) * n;
     const d = C.copy(point).sub(root); let len = d.length(); len = Math.min(len, (upper + lower) * 0.985); d.normalize();
     const cos = THREE.MathUtils.clamp((upper * upper + len * len - lower * lower) / (2 * upper * len), -1, 1), bend = Math.acos(cos);
@@ -182,8 +211,24 @@ export class Person {
     this.bones.hips.position.y = this.hipY + g.hipDrop - still * 0.004; this.bones.hips.position.x = g.sway + Math.sin(t * 0.37) * 0.012 * still;
     this.turn('hips', g.lean * 0.4 + this.bow * 0.35, g.twist, Math.sin(t * 0.37) * 0.012 * still);
     this.turn('thighL', g.thigh[0], -g.twist, 0.015); this.turn('thighR', g.thigh[1], -g.twist, -0.015); this.turn('shinL', g.shin[0]); this.turn('shinR', g.shin[1]); this.turn('footL', g.foot[0]); this.turn('footR', g.foot[1]);
+    const squat = this.harvest?.bend || 0;
+    this.bones.hips.position.z = this.hipZ;
+    if (squat) {
+      // Flex the knees and ankles, then compensate pelvis translation to
+      // keep the supporting foot in its original place relative to the sand.
+      const hinge = squat * 0.26, thigh = squat * 1.23, shin = squat * 0.93;
+      this.turn('hips', hinge, 0, 0);
+      for (const side of ['L', 'R']) {
+        this.turn('thigh' + side, -thigh - hinge, 0, side === 'L' ? 0.05 : -0.05);
+        this.turn('shin' + side, thigh + shin);
+        this.turn('foot' + side, -shin);
+      }
+      const foot = this.object.worldToLocal(this.bones.footL.getWorldPosition(W3));
+      this.bones.hips.position.y += (this.at.footL.y - foot.y) / this.worldScale;
+      this.bones.hips.position.z += (this.at.footL.z - foot.z) / this.worldScale;
+    }
     const low = this.act === 'place' && this.aim ? THREE.MathUtils.clamp((0.95 - this.aim.y / this.ratio) * 1.05, 0, 0.95) : 0; this.bow = approach(this.bow, low, 4.5, dt);
-    const work = this.bow + (this.act === 'hammer' ? 0.16 : this.act === 'cloth' ? 0.28 : 0); this.turn('chest', g.lean + breath * 0.008 + work, -g.twist * 1.7 + (this.act === 'hammer' ? Math.sin((t * 0.72 % 1) * 6.28) * 0.08 : 0), 0);
+    const work = (this.harvest ? squat * 1.09 : this.bow) + (this.act === 'hammer' ? 0.16 : this.act === 'cloth' ? 0.28 : 0); this.turn('chest', g.lean + breath * 0.008 + work, -g.twist * 1.7 + (this.act === 'hammer' ? Math.sin((t * 0.72 % 1) * 6.28) * 0.08 : 0), 0);
     const [wl, wr] = this.wanted(time); (['L', 'R'] as const).forEach((side, i) => { const go = this.reachTo[side]; if (!go) return; const q = this.toHand(go.at), into = i ? wr : wl, s = i ? -1 : 1; into[0] = q.x * s; into[1] = q.y - 0.02; into[2] = Math.max(0.1, q.z - 0.07); /* the wrist stops short, so that the palm meets the thing */ into[3] = 0.5; into[4] = go.grip === 'pinch' ? 0.2 : -0.25; into[5] = go.grip; });
     const rate = this.act === 'hammer' ? 26 : 6.5;
     this.hands.forEach((h, i) => { const w = i ? wr : wl; for (let k = 0; k < 5; k++) h[k] = approach(h[k] as number, w[k] as number, rate, dt); h[5] = w[5]; }); this.quick = Math.min(1, 9 * dt);
@@ -193,6 +238,7 @@ export class Person {
     let hx = Math.sin(t * 0.31) * 0.12, hy = Math.sin(t * 0.23) * 0.04;
     if (this.gaze) { const q = W1.copy(this.gaze); this.object.worldToLocal(q); hx = THREE.MathUtils.clamp(Math.atan2(q.x, q.z), -1.15, 1.15); hy = THREE.MathUtils.clamp(-Math.atan2(q.y - this.at.head.y - 0.08, Math.hypot(q.x, q.z)), -0.5, 0.5); }
     if (this.act === 'spin' && !this.gaze) hy = 0.25; if ((this.act === 'hammer' || this.act === 'cloth') && !this.gaze) { hy = 0.42; hx = 0; }
+    if (squat) { hy = 0.38 - 0.55 * squat; hx *= 1 - 0.75 * squat; }
     this.turnHead[0] = approach(this.turnHead[0], hx, 4.2, dt); this.turnHead[1] = approach(this.turnHead[1], hy, 4.2, dt);
     this.shake = approach(this.shake, 0, 0.7, dt); this.nod = approach(this.nod, 0, 1.1, dt);
     const no = Math.sin(t * 7.5) * 0.2 * this.shake, yes = Math.max(0, Math.sin(t * 6)) * 0.22 * this.nod, lively = this.speaking ? 1 : 0;

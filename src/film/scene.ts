@@ -5,6 +5,7 @@ import { createStage } from '../xr/stage';
 import { buildSetting, makeKit } from '../xr/world';
 import { buildCamp, JAR, MAT } from '../manna/camp';
 import type { Who } from '../manna/talk';
+import { GatheringBowl } from '../manna/gather';
 import { activeLine, film } from './timeline';
 
 type Lens = Who | 'valley' | 'camp' | 'field' | 'grains' | 'portions' | 'jar' | 'inside' | 'hearth' | 'family';
@@ -26,9 +27,9 @@ const cast: Who[] = ['noa', 'elon', 'gran'];
 // action, write choices to the episode, or attach its movement listeners.
 export async function makeFilm(host: HTMLElement) {
   const { textures, heights } = await loadEnvironment();
-  const [mother, father, grandmother, extra] = await Promise.all([
+  const [mother, father, grandmother, woman, man] = await Promise.all([
     loadBody('noa', true, textures), loadBody('elon', true, textures),
-    loadBody('gran', true, textures), loadBody('weaver', false, textures)
+    loadBody('gran', true, textures), loadBody('weaver', false, textures), loadBody('guide', false, textures)
   ]);
   if (!host.isConnected) return;
   const mobile = matchMedia('(pointer:coarse)').matches;
@@ -46,10 +47,11 @@ export async function makeFilm(host: HTMLElement) {
   scene.add(land.setting, camp.group, sun, ambient);
   const actors = { noa: new Person(mother, undefined, 5), elon: new Person(father, undefined, 6), gran: new Person(grandmother, undefined, 7) };
   const gatherers = ['#57483a', '#8e5446', '#885e3e', '#49595a', '#7a6556'].map((tunic, i) => {
-    const p = new Person(extra, { tunic, scarf: i % 2 ? '#f5ead4' : '#714d37', sash: '#443024' }, i + 21);
+    const p = new Person(i % 2 ? man : woman, { tunic, scarf: i % 2 ? '#f5ead4' : '#714d37', sash: '#443024' }, i + 21);
     scene.add(p.object);
-    return p;
+    return new GatheringBowl(p, camp.basket, i);
   });
+  const elon = new GatheringBowl(actors.elon, camp.basket, 5);
   cast.forEach(n => scene.add(actors[n].object));
   const eye = new V(), aim = new V();
   let last = -1, lastLight = '', lastFood = '';
@@ -82,14 +84,33 @@ export async function makeFilm(host: HTMLElement) {
       camp.carry(-1); lastFood = food;
     }
     camp.update(t, jump ? 1 : dt);
-    gatherers.forEach((p, i) => {
+    gatherers.forEach((bowl, i) => {
+      const p = bowl.p;
       p.object.visible = field || (t >= 129 && t < 134.5 && i < 2);
       if (!p.object.visible) return;
-      const a = i * 4.7 - 9, b = 11 + i % 3 * 2.8;
-      p.object.position.set(a, 0, b); p.object.rotation.y = Math.sin(i * 5) * 1.8;
-      p.act = field && Math.sin(t * 1.5 + i * 2.3) > 0 ? 'place' : 'rest';
-      p.aim = new V(a + Math.sin(p.object.rotation.y) * 0.5, 0.08, b + Math.cos(p.object.rotation.y) * 0.5);
+      const elapsed = t - (t >= 83.5 ? 83.5 : 20);
+      const duration = 3.65 + (i * 3 % 5) * 0.22, cycle = duration + 1.6 + i * 0.22;
+      const local = Math.max(0, elapsed - [1.1, 2.7, 0, 3.6, 1.9][i]);
+      const step = Math.floor(local / cycle);
+      const within = local - step * cycle;
+      const phase = field && step < 5 ? Math.min(1, within / duration) : 0;
+      const fill = field ? Math.min(1, (step + THREE.MathUtils.smoothstep(phase, 0.79, 0.87)) / 5) : 0;
+      // Derive the path from film time, including on rewind. Take short
+      // steps between patches and leave for camp after five deposits.
+      const moving = THREE.MathUtils.smoothstep(within, duration, cycle);
+      const distance = step < 5 ? (step + moving) * 0.91 : 4.55 + (local - 5 * cycle) * 0.95;
+      const yaw = Math.PI + Math.sin(i * 5 + 1) * 0.35;
+      const a = field ? i*4.7 - 9 + Math.sin(yaw) * distance : -0.65 + 2.4*i;
+      const b = field ? 12 + i % 3 * 2.8 + Math.cos(yaw) * distance : 15.6 + 1.3*i;
+      p.object.position.set(a, 0, b);
+      p.object.rotation.y = field ? yaw : Math.PI + Math.sin(t * 0.85 + i) * 0.58;
+      if (field && (within > duration || step >= 5)) p.walkTo(a + Math.sin(yaw), b + Math.cos(yaw), step >= 5 ? 0.95 : 0.83);
+      else p.stop();
+      if (jump) p.speed = 0;
+      bowl.pose(phase, fill);
       p.update(t, dt);
+      p.object.position.set(a, 0, b);
+      bowl.sync();
     });
     const outside = (t >= 29 && t < 45) || (t >= 98.6 && t < 104.4) || (t >= 129 && t < 134.5);
     const positions = { noa: [-0.4, 1.88, -0.55], elon: outside ? [-2.4, 8.7, 2.8] : [-0.48, 4.12, -2.35], gran: [-2.93, 2.96, 1.43] };
@@ -102,8 +123,16 @@ export async function makeFilm(host: HTMLElement) {
       p.gaze = new V(-1.5, t >= 84 && t < 92 ? 0.62 : 1.48, 3.05);
       if (n === 'elon' && outside) p.gaze.set(-1.1, 1.4, 5);
       if (lens === n) p.gaze.set(a + 2 * Math.sin(yaw), 1.52, b + 2 * Math.cos(yaw));
-      if (n === 'elon' && t >= 41 && t < 45) { p.act = 'place'; p.aim = new V(-2.2, 0.05, 8.21); }
+      if (n === 'elon') {
+        if (outside) {
+          const phase = THREE.MathUtils.clamp((t - 41) / 3.9, 0, 1);
+          // Both of the story's mornings are reversible by seeking the film.
+          const fill = t >= 129 ? 0 : t >= 98.6 ? 1 : 0.18 + 0.43 * THREE.MathUtils.smoothstep(phase, 0.79, 0.87);
+          elon.pose(phase, fill);
+        } else elon.hide();
+      }
       p.update(t, dt);
+      if (n === 'elon') elon.sync();
     });
     const portrait = camera.aspect < 0.95;
     switch (lens) {
@@ -116,9 +145,11 @@ export async function makeFilm(host: HTMLElement) {
       case 'hearth': eye.set(3.55, 0.58 + 0.5*u, 5.85); aim.set(2.55, 0.43, 4.25); break;
       case 'field':
         if (t >= 41 && t < 45) {
-          eye.set(-1.4 + u*0.4, 1.4 - u*0.5, 6.4); aim.set(-2.4, 0.72, 8.5);
+          const bend = actors.elon.harvest?.bend || 0;
+          eye.set(-0.98 + u*0.22, 1.15 - bend*0.48, 6.96);
+          aim.set(-2.36, 0.94 - bend*0.52, 8.48);
         } else {
-          eye.set(-0.1 + u, 1.05 + u, 9.2); aim.set(0.35, 0.75, 14.5);
+          eye.set(-0.65 + u*0.85, 1.14 + u*0.27, 11.6); aim.set(0.32, 0.79, 15.9);
         }
         break;
       case 'grains': eye.set(-2 + u*0.3, 0.24, 8.5); aim.set(-2.05, 0, 9.05); break;

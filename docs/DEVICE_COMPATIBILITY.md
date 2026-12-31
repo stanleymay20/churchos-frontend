@@ -67,3 +67,10 @@ stick. Use the panel buttons. Is it comfortable after three minutes? Stop at onc
 **Vision Pro:** **Enter VR**. Look at the ground and pinch to move, look at the panel and pinch.
 
 **Projector:** press the screen icon at the top right, use a clicker through three stops, press B twice, press Escape. Can the back row read it?
+
+## Gathering manna on the phone
+
+1. Open a fresh fifth morning. Approach the field straight away. From the side, check that each person has a bowl and that one hand reaches below the knee while the other supports the rim. Look for an empty hand closing in mid-air, fabric cutting through a knee, or floating feet.
+2. Follow a neighbour. Check a pause, the transfer to the bowl, the walk to a tent and the release onto the ground. Speak during a scoop, then end the conversation and check that work resumes. Turn quickly with your own basket and try Stop. Record any drifting or lost sound.
+3. At the next morning check a fresh start. On the Sabbath there should be no pickup. Replaying should clear the old bowls.
+4. In the chapter movie seek to 00:41, pause during the lift and replay. Compare 01:40 and 02:11. Verify that a search on bare ground creates no food. Check captions and speech on the physical phone.
