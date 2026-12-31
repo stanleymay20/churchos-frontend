@@ -14,10 +14,10 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 | Built | |
 |---|---|
-| Unit tests | 70 |
+| Unit tests | 76 |
 | Browser tests | 31 |
 | Bible verses held | 357 (World English Bible) |
-| Spoken lines in Episode One | 82 |
+| Spoken lines in Episode One | 83 |
 | Story events | 5 |
 | Objects with evidence | 10 |
 | Recorded instructions | 4: 4 playable, 0 with tested rules and no scene yet |

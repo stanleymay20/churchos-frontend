@@ -4,7 +4,7 @@ Every shipped asset, where it came from, and the licence. Nothing was bought.
 
 | Asset | Source | Licence | Notes |
 |---|---|---|---|
-| Four people: helper, craftswoman, metalworker, older woman (`public/models/*.glb.gz`), and simple copies for people far off (`*-far`), one of them a child | MakeHuman Community base mesh, targets and system assets | CC0 | Aged, posed and baked in Blender. Not a likeness of a real person |
+| Seven people: helper, craftswoman, metalworker, older woman, and the manna family of three (`public/models/*.glb.gz`), and simple copies for people far off (`*-far`), one of them a child | MakeHuman Community base mesh, targets and system assets | CC0 | Aged, posed and baked in Blender. Not a likeness of a real person |
 | Their clothes, hair and beards | Made for ChurchOS in Blender (`tools/character`) | Own work | The clothing is an artist's choice, not a historical claim |
 | Guide's voice (`public/audio/guide`) | Kokoro-82M v1.0, preset `bm_george` | Apache-2.0 (model) | Computer-made. Not a clone of a named person |
 | Voices in Episode One (`public/audio/morning`): `bm_george`, `bf_emma`, `bm_lewis`, `bm_daniel` | Kokoro-82M v1.0 presets | Apache-2.0 (model) | Computer-made. 75 written lines |

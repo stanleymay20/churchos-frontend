@@ -29,7 +29,7 @@ test('the world is really drawn, and carries on for two minutes with nobody touc
 test('the whole story, starting with the craftswoman, with the sound off', async ({ page }) => {
   await enter(page); await run(page, 1); await stand(page, 'weaver'); await run(page, 6); expect((await state(page)).memory.met).toContain('weaver');
   await page.evaluate(() => { const s = (window as any).__story; s.put(3.4, 3.2); s.look(1.0, -0.5); }); await run(page, 1);
-  await page.getByRole('button', { name: 'Pick up: Scarlet thread' }).click(); await run(page, 7); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
+  await page.getByRole('button', { name: 'Pick up: Scarlet thread' }).click(); await run(page, 7); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor'); expect(Math.max(...(await state(page)).hands)).toBeLessThan(0.3); // held, not floating
   await stand(page, 'weaver'); await run(page, 1); await page.getByRole('button', { name: 'Offer it' }).click(); await run(page, 2);
   await expect(page.locator('[aria-live=polite]').getByText("We've been asked to stop collecting.")).toBeVisible(); expect((await state(page)).things.filter((t: any) => t.id === 'scarlet')).toHaveLength(1); expect((await state(page)).things.find((t: any) => t.id === 'scarlet').holder).toBe('visitor');
   await run(page, 10); await page.evaluate(() => { const s = (window as any).__story; s.put(-3.4, -1.6); s.look(1.05, -0.2); }); await run(page, 30);
