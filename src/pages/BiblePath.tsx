@@ -1,4 +1,5 @@
 import React from 'react';
+import { Play } from 'lucide-react';
 import { Link } from 'react-router';
 import { periods } from '../data/registry';
 
@@ -12,7 +13,9 @@ const BiblePath: React.FC = () => (
         <ul className="mt-3 divide-y divide-linen/10">{p.places.map(x => {
           const body = <><span className="flex items-baseline justify-between gap-4"><span className="font-semibold">{x.title}</span><span className={`shrink-0 text-sm ${x.state === 'planned' ? 'text-linen/80' : 'text-scroll-300'}`}>{STATE[x.state]}</span></span>
             <span className="block text-sm text-linen/80">{x.passage}. Setting: {x.evidence}.{x.settle ? ` ${x.state === 'open' ? 'Status' : 'To settle first'}: ${x.settle}.` : ''}</span></>;
-          return <li key={x.id}>{x.route ? <Link to={x.route} className="block py-3 hover:text-scroll-300">{body}</Link> : <div className="py-3">{body}</div>}</li>;
+          return <li key={x.id}>{x.route ? <Link to={x.route} className="block py-3 hover:text-scroll-300">{body}</Link> : <div className="py-3">{body}</div>}
+            {x.id === 'manna' && <Link className="btn-quiet mb-4 gap-2" to="/episodes/manna/watch"><Play size={16} fill="currentColor" aria-hidden />Watch as a movie <span className="text-scroll-300">2:38</span></Link>}
+          </li>;
         })}</ul></li>)}
     </ol></div>
 );

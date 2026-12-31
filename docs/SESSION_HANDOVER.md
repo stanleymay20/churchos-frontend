@@ -1,5 +1,11 @@
 # Handover
 
+**31 December 2026 · Watch as a movie**
+
+On the phone preview, open `/episodes/manna/watch` or choose **Watch as a movie** beside the Exodus 16 entry on the Bible path. The film lasts 2 minutes 38 seconds and follows one imagined household. It tells a selection of events and includes summaries. The full 36 verses can be read separately. No actions are written to the interactive episode. This is the first chapter film. Other chapters still need their own script, assets and direction.
+
+The shot list lives in `src/film/scene.ts`. Dialogue and summaries are timed in `src/film/manna.json`. If voice timing or recordings change, regenerate the combined track with `python3 scripts/manna-film.py` using FFmpeg. Keep the existing recordings and checked Scripture source. The browser uses its media clock for the visuals and captions. This is real-time 3D, so performance still needs a physical iPhone test. No theology or history review has been claimed.
+
 **31 December 2026 · iPhone staging follow-up**
 
 This branch (`codex/iphone-sound-control`) starts at `eca516e4` on `feature/tabernacle-flagship`. Keep the preview separate from production. Review the changes since that commit before continuing on another branch. Check GitHub for current CI.

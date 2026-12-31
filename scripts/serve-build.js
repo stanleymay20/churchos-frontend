@@ -10,6 +10,20 @@ const types = { '.mp3': 'audio/mpeg', '.html': 'text/html', '.js': 'text/javascr
 http.createServer((req, res) => {
   const wanted = path.normalize(path.join(root, decodeURIComponent(req.url.split('?')[0])));
   const file = wanted.startsWith(root) && fs.existsSync(wanted) && fs.statSync(wanted).isFile() ? wanted : path.join(root, 'index.html');
+  // Safari probes the continuous chapter recording with a byte-range request.
+  if (file.endsWith('.mp3')) {
+    const size = fs.statSync(file).size;
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    res.setHeader('Accept-Ranges', 'bytes');
+    if (range) {
+      const start = Number(range[1]), end = Math.min(size - 1, range[2] ? Number(range[2]) : size - 1);
+      if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); res.end(); return; }
+      res.writeHead(206, { ...headers, 'Content-Type': 'audio/mpeg', 'Content-Length': end - start + 1,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + size });
+      fs.createReadStream(file, { start, end }).pipe(res); return;
+    }
+    res.setHeader('Content-Length', size);
+  }
   res.writeHead(200, { ...headers, 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 }).listen(Number(process.env.PORT) || 4173);

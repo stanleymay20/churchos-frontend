@@ -20,6 +20,10 @@ Stanley reported silence, trouble stopping and people who did not respond. The b
 4. Tap a main character and then a passer-by. Ask the follow-up, try **End talk** mid-answer and start a different conversation. A local English voice may read the invented neighbour responses. Otherwise the response is text only.
 5. Record the scene, phone model, browser, OS, and the first step that failed. Do not send private account details.
 
+## Chapter movie
+
+On Safari, open `/episodes/manna/watch` and choose **Play film**. The first six seconds introduce the setting. The grandmother speaks first. Check portrait and landscape, captions, sound, seeking and pause. Tap the picture to reveal the controls. Seek to 1:24 for the spoiled jar and 2:05 for the Sabbath. Confirm the closing question, replay, and the complete chapter reader. Try switching apps. Playback should pause. Report any clipped words, missing sound or frozen picture.
+
 ## Expected by device
 
 | Device | Screen | VR | AR |

@@ -10,6 +10,7 @@ const TabernaclePage = lazy(() => import('./pages/TabernaclePage'));
 const LessonPage = lazy(() => import('./pages/LessonPage'));
 const MorningPage = lazy(() => import('./pages/MorningPage'));
 const MorningRead = lazy(() => import('./pages/MorningRead'));
+const MannaFilm = lazy(() => import('./pages/MannaFilm'));
 const MannaPage = lazy(() => import('./pages/MannaPage'));
 const MannaRead = lazy(() => import('./pages/MannaRead'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
@@ -50,7 +51,9 @@ const App: React.FC = () => (
       <Route path="composer" element={<Guard permission="create_scroll_compositions"><ScrollComposer /></Guard>} />
       <Route path="seal" element={<Guard permission="manage_users"><ScrollSeal /></Guard>} />
       <Route path="*" element={<Notice title="Page not found"><Link className="btn" to="/">Go to the start</Link></Notice>} />
-    </Route></Routes></Suspense>
+    </Route>
+      <Route path="episodes/manna/watch" element={<MannaFilm />} />
+    </Routes></Suspense>
   </BrowserRouter></AuthProvider></QueryClientProvider>
 );
 export default App;
