@@ -11,3 +11,5 @@ playwright-report/
 /build-signin
 /build-film
 __pycache__/
+
+/public/reading-web-1.json

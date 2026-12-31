@@ -16,6 +16,10 @@
     "three": "0.170.0"
   },
   "scripts": {
+    "prestart": "node scripts/reading-index.js",
+    "predev": "node scripts/reading-index.js",
+    "prebuild": "node scripts/reading-index.js",
+    "prebuild:signin": "node scripts/reading-index.js",
     "start": "react-scripts start",
     "dev": "react-scripts start",
     "build": "INLINE_RUNTIME_CHUNK=false react-scripts build",

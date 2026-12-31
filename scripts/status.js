@@ -24,7 +24,7 @@ Made by \`npm run status\`. Do not edit. Counts come from the code. **Playable d
 |---|---|
 | Unit tests | ${count('src', '.test.ts') + count('src', '.test.tsx')} |
 | Browser tests | ${count('e2e', '.spec.ts')} |
-| Bible verses held | ${Object.keys(JSON.parse(read('src/data/scripture.web.json')).verses).length} (World English Bible) |
+| Checked lesson verses | ${Object.keys(JSON.parse(read('src/data/scripture.web.json')).verses).length} (World English Bible) |
 | Spoken lines in Episode One | ${JSON.parse(read('src/data/story.morning.json')).length} |
 | Story events | ${sinai.length} |
 | Objects with evidence | ${evidence.length} |

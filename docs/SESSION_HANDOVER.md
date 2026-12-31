@@ -1,5 +1,9 @@
 # Handover
 
+**31 December 2026 · Ask a character**
+
+On the phone preview branch enter the manna episode and choose **Ask a character**. Compare Moses and Pharaoh, ask why, open the supporting passage and try John 3:16. See [the scope and rehearsal](CHARACTER_QUESTIONS.md). The prototype is a scripted, paused dialogue with local Bible search. It has no new 3D actors, speech recognition or live AI. Expert review and physical phone checks remain open. Check CI on the latest commit before continuing.
+
 **31 December 2026 · Gathering manna by hand**
 
 Use the existing phone preview branch. In the interactive morning watch Elon or a neighbour from the side for a minute. In Watch as a movie seek to 00:41 for the close shot. See DEVICE_COMPATIBILITY for the retest. Check the current commit's CI separately.

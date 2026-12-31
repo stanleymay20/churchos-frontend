@@ -1,3 +1,5 @@
+import { Conversation } from '../manna/Conversation';
+import type { Speaker } from '../manna/questions';
 import { VisitControls, CheckSpeech, Reply } from '../components/VisitControls';
 import type { AudioStatus } from '../people/speech';
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,6 +21,7 @@ type Sheet = null | 'menu' | 'happened' | 'scripture' | 'reflect' | 'help';
 
 const MannaPage: React.FC = () => {
   const host = useRef<HTMLDivElement>(null), engine = useRef<MannaEngine | null>(null), closer = useRef<HTMLButtonElement>(null);
+  const [speaker, setSpeaker] = useState<Speaker | null>(null);
   const [audio, setAudio] = useState<AudioStatus>('off');
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading'), [why, setWhy] = useState(''), [view, setView] = useState<View>(EMPTY), [fade, setFade] = useState<string | null>(null), [entered, setEntered] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null), [paused, setPaused] = useState(false), [sound, setSound] = useState(false), [captions, setCaptions] = useState(true), [asking, setAsking] = useState(false), [proof, setProof] = useState<string | null>(null), [vr, setVr] = useState(false), [note, setNote] = useState(''), [hint, setHint] = useState(true);
@@ -29,11 +32,11 @@ const MannaPage: React.FC = () => {
     navigator.xr?.isSessionSupported('immersive-vr').then(ok => live && setVr(ok)).catch(() => undefined);
     return () => { live = false; engine.current?.dispose(); engine.current = null; delete window.__manna; };
   }, []);
-  useEffect(() => { engine.current?.pause(paused || !entered || asking || (sheet !== null && view.session === 'none')); }, [paused, entered, asking, sheet, view.session, status]);
+  useEffect(() => { engine.current?.pause(paused || speaker !== null || !entered || asking || (sheet !== null && view.session === 'none')); }, [paused, entered, asking, sheet, view.session, status, speaker]);
   useEffect(() => { const away = () => { if (document.hidden) setPaused(true); }; document.addEventListener('visibilitychange', away); return () => document.removeEventListener('visibilitychange', away); }, []);
   useEffect(() => { if (sheet) closer.current?.focus(); else if (entered) host.current?.focus({ preventScroll: true }); }, [sheet, entered]);
   useEffect(() => { if (!entered) return undefined; const t = setTimeout(() => setHint(false), 14000); return () => clearTimeout(t); }, [entered]);
-  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key !== 'Escape' || !entered) return; if (asking) setAsking(false); else setSheet(sheet ? null : 'menu'); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [entered, asking, sheet]);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (speaker || e.key !== 'Escape' || !entered) return; if (asking) setAsking(false); else setSheet(sheet ? null : 'menu'); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [entered, asking, sheet, speaker]);
   const e = engine.current, enter = (on: boolean) => { setSound(on); e?.setSound(on); setEntered(true); }, about = view.deeds.some(d => d === 'measure' || d === 'eat' || d === 'keep' || d === 'prepare') ? 'omer' : view.scoops > 0 || view.deeds.includes('gather') ? 'manna' : undefined;
   const ours = view.outcomes.filter(o => o.basis !== 'direct'), recorded = view.outcomes.filter(o => o.basis === 'direct'), unique = (l: typeof ours) => l.filter((o, i) => l.findIndex(q => q.tells === o.tells) === i);
 
@@ -56,6 +59,10 @@ const MannaPage: React.FC = () => {
           close={() => setAsking(false)} />}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-3" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           {hint && !view.caption && !view.neighbour && !view.walking && <p className="rounded-xl bg-ink/75 px-4 py-2 text-center text-sm">Drag to look. Tap ground to walk. Tap Stop to stay here.</p>}
+          {!sheet && !paused && !asking && <Button wide onClick={() => {
+            const who = view.neighbour ? 'neighbour' : view.near || view.caption?.who || 'noa';
+            e?.stop(); e?.endTalk(); setProof(null); setSpeaker(who);
+          }}>Ask a character</Button>}
           {view.neighbour && <Reply engine={e} exchange={view.neighbour} />}
           <div aria-live="polite" className="w-full max-w-2xl text-center">{captions && view.caption && <p className="inline-block rounded-xl bg-ink/80 px-4 py-2 text-lg leading-snug"><span className="mr-2 text-base text-scroll-300">{NAME[view.caption.who]}</span>{view.caption.text}</p>}</div>
           {!view.neighbour && !asking && <div className="visit-actions flex max-w-2xl flex-wrap justify-center gap-2">
@@ -69,6 +76,7 @@ const MannaPage: React.FC = () => {
         {paused && !sheet && <div className="absolute inset-0 grid place-items-center bg-ink/50"><button type="button" className="btn px-8 text-xl" onClick={() => setPaused(false)}>Continue</button></div>}
         {note && <p role="status" className="hud absolute left-1/2 top-20 -translate-x-1/2 px-4 py-2 text-scroll-300">{note}</p>}
       </>}
+      {speaker && <Conversation initial={speaker} day={view.day} close={() => { setSpeaker(null); host.current?.focus({preventScroll: true}); }} />}
       {fade && <div role="status" className="absolute inset-0 z-10 grid animate-[appear_.7s_ease_both] place-items-center bg-ink p-8 text-center font-scroll text-2xl">{fade}</div>}
       {sheet && <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-0 z-20 overflow-y-auto bg-ink/95 p-5 sm:p-10"><div className="mx-auto max-w-2xl">
         <div className="flex justify-between">{sheet !== 'menu' ? <button type="button" className="btn-quiet" onClick={() => setSheet('menu')}><ArrowLeft className="h-5 w-5" aria-hidden /> Menu</button> : <span />}<button ref={closer} type="button" className="btn-quiet px-3" aria-label="Back to the camp" onClick={() => setSheet(null)}><X className="h-5 w-5" aria-hidden /></button></div>

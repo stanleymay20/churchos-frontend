@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const dir = path.join(path.dirname(require.resolve('world-english-bible/package.json')), 'json');
 const PASSAGES = [
+  ['Exodus', 7, 3, 5], ['Exodus', 8, 15, 15], ['Exodus', 9, 12, 12], ['Exodus', 10, 1, 2],
+  ['Exodus', 3, 7, 10], ['Exodus', 5, 1, 9], ['Exodus', 5, 15, 19], ['John', 6, 31, 35], ['Deuteronomy', 8, 2, 3],
   ['Genesis', 14, 18, 20], ['Exodus', 16, 1, 36], ['Matthew', 6, 11, 11], ['Numbers', 11, 7, 9], ['Exodus', 19, 5, 6], ['Exodus', 12, 35, 36], ['Exodus', 24, 16, 18], ['Exodus', 25, 1, 24], ['Exodus', 25, 30, 36],
   ['Exodus', 25, 37, 37], ['Exodus', 26, 1, 2], ['Exodus', 26, 7, 7], ['Exodus', 26, 15, 16], ['Exodus', 26, 18, 18], ['Exodus', 26, 30, 33], ['Exodus', 26, 36, 36], ['Exodus', 27, 1, 3],
   ['Exodus', 27, 13, 18], ['Exodus', 28, 1, 6], ['Exodus', 28, 12, 12], ['Exodus', 28, 29, 30], ['Exodus', 28, 36, 38], ['Exodus', 29, 4, 9],
