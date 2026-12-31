@@ -198,5 +198,133 @@
    "cheek/l-cheek-volume-decr": 0.3,
    "cheek/r-cheek-volume-decr": 0.3
   }
+ },
+ "noa": {
+  "sex": "female",
+  "ages": {
+   "young": 0.72,
+   "old": 0.28
+  },
+  "races": {
+   "african": 0.42,
+   "caucasian": 0.58
+  },
+  "beard": 0,
+  "wrap": "long",
+  "cord": false,
+  "tunic": [
+   0.27,
+   0.1,
+   0.06
+  ],
+  "scarf": [
+   0.62,
+   0.52,
+   0.36
+  ],
+  "sash": [
+   0.1,
+   0.14,
+   0.2
+  ],
+  "skin": 1.0,
+  "targets": {
+   "head/head-round": 0.6,
+   "cheek/l-cheek-volume-incr": 0.45,
+   "cheek/r-cheek-volume-incr": 0.45,
+   "nose/nose-scale-horiz-incr": 0.25,
+   "nose/nose-point-up": 0.2,
+   "eyes/l-eye-scale-incr": 0.15,
+   "eyes/r-eye-scale-incr": 0.15,
+   "mouth/mouth-scale-horiz-incr": 0.3,
+   "mouth/mouth-upperlip-volume-incr": 0.25,
+   "chin/chin-width-incr": 0.15
+  },
+  "hem": 0.13
+ },
+ "elon": {
+  "sex": "male",
+  "ages": {
+   "young": 0.3,
+   "old": 0.7
+  },
+  "races": {
+   "african": 0.38,
+   "caucasian": 0.62
+  },
+  "beard": 1,
+  "wrap": "long",
+  "cord": true,
+  "tunic": [
+   0.16,
+   0.2,
+   0.13
+  ],
+  "scarf": [
+   0.36,
+   0.1,
+   0.05
+  ],
+  "sash": [
+   0.1,
+   0.05,
+   0.03
+  ],
+  "skin": 0.92,
+  "muscle": 0.35,
+  "targets": {
+   "head/head-rectangular": 0.45,
+   "nose/nose-hump-incr": 0.7,
+   "nose/nose-scale-horiz-incr": 0.2,
+   "nose/nose-scale-vert-incr": 0.4,
+   "cheek/l-cheek-volume-decr": 0.5,
+   "cheek/r-cheek-volume-decr": 0.5,
+   "eyes/l-eye-bag-incr": 0.4,
+   "eyes/r-eye-bag-incr": 0.4,
+   "head/head-age-incr": 0.35,
+   "forehead/forehead-scale-vert-incr": 0.3
+  },
+  "hem": 0.2
+ },
+ "gran": {
+  "sex": "female",
+  "ages": {
+   "young": 0.05,
+   "old": 0.95
+  },
+  "races": {
+   "african": 0.45,
+   "caucasian": 0.55
+  },
+  "beard": 0,
+  "wrap": "long",
+  "cord": false,
+  "tunic": [
+   0.1,
+   0.09,
+   0.12
+  ],
+  "scarf": [
+   0.09,
+   0.14,
+   0.2
+  ],
+  "sash": [
+   0.2,
+   0.1,
+   0.05
+  ],
+  "skin": 0.95,
+  "targets": {
+   "head/head-age-incr": 0.8,
+   "head/head-oval": 0.4,
+   "nose/nose-hump-incr": 0.4,
+   "nose/nose-point-down": 0.35,
+   "eyes/l-eye-bag-incr": 0.6,
+   "eyes/r-eye-bag-incr": 0.6,
+   "cheek/l-cheek-volume-decr": 0.55,
+   "cheek/r-cheek-volume-decr": 0.55,
+   "chin/chin-prominent-incr": 0.3
+  }
  }
 }

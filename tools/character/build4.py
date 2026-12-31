@@ -2,6 +2,8 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pickle, numpy as np, bpy, math
 from base import *
 from scipy.spatial import cKDTree
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
@@ -168,6 +170,42 @@ def boxuv(o,s):
         if th.max()-th.min()>3: th=np.where(th<0,th+2*np.pi,th)
         a[list(p.loop_indices)]=np.stack([th*.17*s,q[:,2]*s],1)
     me.uv_layers[0].data.foreach_set('uv',a.ravel())
+# ---------- sleeves that follow the arm instead of hanging like wings ----------
+def fit_sleeves(o,ease=.020,slack=.30):
+    co=np.array([p.co for p in o.data.vertices]); new=co.copy(); mix=np.zeros(len(co)); body=V[:13380]
+    ed0=np.array([tuple(x.vertices) for x in o.data.edges]); net=csr_matrix((np.linalg.norm(co[ed0[:,0]]-co[ed0[:,1]],axis=1),(ed0[:,0],ed0[:,1])),shape=(len(co),len(co)))
+    for s in 'LR':
+        pts=[J('upperarm01.'+s),J('lowerarm01.'+s),J('wrist.'+s)]; sg=1 if s=='L' else -1
+        def along(P):
+            best=np.full(len(P),9.); par=np.zeros(len(P)); foot=np.zeros((len(P),3))
+            for k in(0,1):
+                a,b=pts[k],pts[k+1]; ab=b-a; t=((P-a)@ab)/(ab@ab); t=np.clip(t,0 if k==0 else 0,1.35 if k==1 else 1); f=a+t[:,None]*ab; d=np.linalg.norm(P-f,axis=1); u=d<best; best[u]=d[u]; par[u]=(k+t)[u]; foot[u]=f[u]
+            return best,par,foot
+        bd,bp,_=along(body); near=(bd<.11)&(body[:,0]*sg>.17); bins=np.linspace(.2,2.0,19); rad=np.array([np.percentile(bd[near&(np.abs(bp-b)<.08)],97) if (near&(np.abs(bp-b)<.08)).sum()>4 else np.nan for b in bins]); ok=~np.isnan(rad); rad=np.interp(bins,bins[ok],rad[ok])
+        d,par,foot=along(co); want=np.interp(par,bins,rad)+ease+.012*ss(1.5,2.1,par); out_=co[:,0]*sg; cuff=np.where(np.linalg.norm(co-pts[2],axis=1)<.13)[0]; geo=dijkstra(net,directed=False,indices=cuff,min_only=True)   # how far along the cloth from the cuff: the hip is near in space but far along the robe
+        w=ss(.22,.62,par)*ss(.14,.20,out_)*ss(.52,.40,geo); w=np.maximum(w,ss(.55,.8,par)*ss(.20,.25,out_)*ss(.72,.62,geo)*ss(.20,.15,d))   # and the loose cloth under the elbow
+        r=np.where(d>want,want+(d-want)*slack*ss(.0,.25,d-want+.1),d); tgt=foot+(co-foot)*(r/np.maximum(d,1e-6))[:,None]; new=new*(1-w[:,None])+tgt*w[:,None]; mix=np.maximum(mix,w)
+    e=np.array([tuple(x.vertices) for x in o.data.edges]); deg=np.bincount(e.ravel(),minlength=len(co))[:,None]+1.0
+    for _ in range(9):                  # the edge of the fitted part shares its smoothing with the cloth beside it, so no corner is left standing out
+        m_=mix.copy(); np.maximum.at(m_,e[:,0],mix[e[:,1]]*.9); np.maximum.at(m_,e[:,1],mix[e[:,0]]*.9); mix=m_
+    for _ in range(26):
+        avg=new.copy()
+        for k in range(3): avg[:,k]+=np.bincount(e[:,0],new[e[:,1],k],len(co))+np.bincount(e[:,1],new[e[:,0],k],len(co))
+        new=new+(avg/deg-new)*(mix*.6)[:,None]
+    o.data.vertices.foreach_set('co',new.ravel()); o.data.update(); print('sleeves moved',int((mix>.5).sum()),'by',round(float(np.linalg.norm(new-co,axis=1).max()),3))
+fit_sleeves(tunic)
+def tuck(o,over,lim=.150):   # the head cloth falls down the back, inside the shoulders, so an arm can move without dragging it
+    co=np.array([p.co for p in o.data.vertices]); top=J('upperarm01.L')[2]; w=ss(top+.05,top-.06,co[:,2]); x_=np.abs(co[:,0]); nx=np.where(x_>lim,lim+(x_-lim)*.10,x_); co[:,0]=np.sign(co[:,0])*(x_*(1-w)+nx*w)
+    e=np.array([tuple(q.vertices) for q in o.data.edges]); deg=np.bincount(e.ravel(),minlength=len(co))[:,None]+1.0; t_=BVHTree.FromPolygons([q.co for q in over.data.vertices],[tuple(q.vertices) for q in over.data.polygons])
+    for turn in range(14):
+        a_=co.copy()
+        for k in range(3): a_[:,k]+=np.bincount(e[:,0],co[e[:,1],k],len(co))+np.bincount(e[:,1],co[e[:,0],k],len(co))
+        co=co+(a_/deg-co)*(w*.7)[:,None]
+        for i in np.where(w>.02)[0]:
+            q,nn,_,_=t_.find_nearest(Vector(co[i]))
+            if q is not None and (Vector(co[i])-q).dot(nn)<.007 and (Vector(co[i])-q).length<.14: co[i]=np.array(q+nn*.008)
+    o.data.vertices.foreach_set('co',co.ravel()); o.data.update()
+tuck(scarf,tunic)
 tt=BVHTree.FromPolygons([p.co for p in tunic.data.vertices],[tuple(p.vertices) for p in tunic.data.polygons])
 for _ in range(2):
     for p in scarf.data.vertices:
@@ -220,7 +258,9 @@ hipZ=J('upperleg01.L')[2]
 bone('root',(0,0,0),(0,0,.2)); bone('hips',(0,J('spine05')[1],hipZ),J('spine04'),'root'); bone('chest',J('spine04'),J('spine01'),'hips'); bone('neck',J('neck01'),J('head'),'chest'); bone('head',J('head'),J('head')+np.array([0,0,.18]),'neck')
 for s in 'LR':
     bone('arm'+s,J('upperarm01.'+s),J('lowerarm01.'+s),'chest'); bone('fore'+s,J('lowerarm01.'+s),J('wrist.'+s),'arm'+s); kn=np.mean([J(f'finger{i}-1.'+s) for i in(2,3,4,5)],0); md=np.mean([J(f'finger{i}-2.'+s) for i in(2,3,4,5)],0); en=np.mean([J(f'finger{i}-3.'+s,'tail') for i in(2,3,4,5)],0)
-    bone('hand'+s,J('wrist.'+s),kn,'fore'+s); bone('knuckle'+s,kn,md,'hand'+s); bone('finger'+s,md,en,'knuckle'+s); bone('thumb'+s,J('finger1-2.'+s),J('finger1-3.'+s,'tail'),'hand'+s)
+    bone('hand'+s,J('wrist.'+s),kn,'fore'+s); 
+    for i in(1,2,3,4,5):   # every finger has its own three joints: f21L is the first joint of the left index finger, f1 is the thumb
+        for j in(1,2,3): bone(f'f{i}{j}{s}',J(f'finger{i}-{j}.{s}'),J(f'finger{i}-{j+1}.{s}') if j<3 else J(f'finger{i}-3.{s}','tail'),'hand'+s if j==1 else f'f{i}{j-1}{s}')
     bone('thigh'+s,J('upperleg01.'+s),J('lowerleg01.'+s),'hips'); bone('shin'+s,J('lowerleg01.'+s),J('foot.'+s),'thigh'+s); bone('foot'+s,J('foot.'+s),J('foot.'+s)+np.array([0,-.12,-.05]),'shin'+s)
 bpy.ops.object.mode_set(mode='OBJECT')
 wh=np.clip(H['head'],0,1); wn=np.clip(H['neck'],0,1); W0=pickle.load(open(OUT+'w.pkl','rb')) if False else None
@@ -240,10 +280,13 @@ A={s:grp('upperarm01.'+s) for s in 'LR'}; Fo={s:grp('lowerarm01.'+s) for s in 'L
 full={'head':wh,'neck':wn}; 
 def many(*r): return np.clip(sum(grp(x) for x in r),0,1)
 for s in 'LR':
-    hd=grp('wrist.'+s); k1=many(*[f'finger{i}-1.{s}' for i in(2,3,4,5)]); k2=many(*[f'finger{i}-2.{s}' for i in(2,3,4,5)]); th=grp('finger1-2.'+s)
-    full['finger'+s]=k2; full['knuckle'+s]=np.clip(k1-k2,0,1); full['thumb'+s]=th; full['hand'+s]=np.clip(hd-k1-th,0,1); full['fore'+s]=np.clip(Fo[s]-hd,0,1); full['arm'+s]=np.clip(A[s]-Fo[s],0,1)
+    hd=grp('wrist.'+s); digits=np.zeros(n)
+    for i in(1,2,3,4,5):
+        a_,b_,c_=(grp(f'finger{i}-{j}.{s}') for j in(1,2,3)); full[f'f{i}1{s}']=np.clip(a_-b_,0,1); full[f'f{i}2{s}']=np.clip(b_-c_,0,1); full[f'f{i}3{s}']=c_; digits+=a_
+    full['hand'+s]=np.clip(hd-digits,0,1); full['fore'+s]=np.clip(Fo[s]-hd,0,1); full['arm'+s]=np.clip(A[s]-Fo[s],0,1)
     lg,sh_,ft=grp('upperleg01.'+s),grp('lowerleg01.'+s),grp('foot.'+s); full['foot'+s]=ft; full['shin'+s]=np.clip(sh_-ft,0,1); full['thigh'+s]=np.clip(lg-sh_,0,1)
 low=ss(J('spine05')[2],J('spine04')[2]+.12,V[:,2]); rem=np.clip(1-sum(full.values()),0,1); full['chest']=rem*low; full['hips']=rem*(1-low)
+DIG=[f'f{i}{j}' for i in(1,2,3,4,5) for j in(1,2,3)]
 ROBE=[]; bt=cKDTree(V[:13380])
 def weights(o,src=None,force=None):
     co=np.array([p.co for p in o.data.vertices])
@@ -254,14 +297,16 @@ def weights(o,src=None,force=None):
         if o in(scarf,sash):
             hold=ss(J('neck01')[2]-.02,J('head')[2]+.03,co[:,2])*(o is scarf); d,i=cKDTree(ROBE[0]).query(co,k=8); q=1/(d+.004)**2; q/=q.sum(1)[:,None]
             W_={k:(w[i]*q).sum(1)*(1-hold) for k,w in ROBE[1].items()}; W_['head']=W_.get('head',0)+hold
+            for k in list(W_):   # the ends of a head cloth lie on the back. They do not follow an arm
+                if k[:3] in('arm','for','han') or k[0]=='f' and k[1].isdigit(): W_['chest']=W_['chest']+W_[k]; W_[k]=W_[k]*0
         if o is tunic:
             # Upper cloth follows the body it touches. The skirt hangs from the hips and is pushed by each leg in turn.
             hz_,kz=J('upperleg01.L')[2]+.02,J('lowerleg01.L')[2]; mid=np.abs(co[:,0])<.44; sk=ss(hz_+.04,hz_-.16,co[:,2])*mid
             left=ss(-.10,.10,co[:,0]); sh_=ss(kz+.13,kz-.13,co[:,2]); depth=.90
-            armsum=sum(W_[k+s] for s in 'LR' for k in('arm','fore','hand','knuckle','finger','thumb')); torso=ss(.20,.15,np.abs(co[:,0]))*ss(J('spine04')[2]+.16,J('spine04')[2]+.06,co[:,2])
+            armsum=sum(W_[k+s] for s in 'LR' for k in('arm','fore','hand',*DIG)); torso=ss(.20,.15,np.abs(co[:,0]))*ss(J('spine04')[2]+.16,J('spine04')[2]+.06,co[:,2])
             for s in 'LR':
-                W_['fore'+s]=W_['fore'+s]+sum(W_[k+s] for k in('hand','knuckle','finger','thumb'))
-                for k in('hand','knuckle','finger','thumb'): W_[k+s]=W_[k+s]*0
+                W_['fore'+s]=W_['fore'+s]+sum(W_[k+s] for k in('hand',*DIG))
+                for k in('hand',*DIG): W_[k+s]=W_[k+s]*0
                 for k in('arm','fore'): W_['hips']=W_['hips']+torso*W_[k+s]; W_[k+s]=(1-torso)*W_[k+s]
             W_['chest']=W_['chest']+W_['head']+W_['neck']; W_['head']=W_['head']*0; W_['neck']=W_['neck']*0
             for s in 'LR': W_['hips']=W_['hips']+W_['thigh'+s]+W_['shin'+s]+W_['foot'+s]; W_['foot'+s]=W_['foot'+s]*0

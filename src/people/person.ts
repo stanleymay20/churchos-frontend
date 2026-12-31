@@ -8,7 +8,16 @@ import { cadence, stride } from './gait';
 /** What the arms are doing. Hands are given points to reach, in metres from the middle of the chest. */
 export type Act = 'rest' | 'talk' | 'beckon' | 'point' | 'refuse' | 'carry' | 'offer' | 'spin' | 'hammer' | 'call' | 'cloth' | 'place';
 export interface Look { tunic: string; scarf: string; sash: string }
-type Hand = [number, number, number, number, number]; // x outward, y, z, finger curl, wrist turn
+type Grip = 'loose' | 'pinch' | 'fist' | 'cradle' | 'flat';
+type Hand = [number, number, number, number, number, Grip?]; // x outward, y, z, finger curl, wrist turn, and how the fingers close
+/** How far each joint bends, in radians: index to little finger, then the thumb (across the palm, first bend, second bend). */
+const GRIPS: Record<Grip, { fingers: [number, number, number][]; thumb: [number, number, number] }> = {
+  loose: { fingers: [[0.8, 1.05, 0.6], [0.95, 1.2, 0.7], [1.05, 1.3, 0.75], [1.15, 1.35, 0.8]], thumb: [0.45, 0.4, 0.5] },
+  pinch: { fingers: [[0.82, 0.8, 0.35], [0.95, 0.9, 0.45], [0.7, 0.85, 0.5], [0.55, 0.75, 0.45]], thumb: [0.75, 0.2, 0.3] },
+  fist: { fingers: [[1.25, 1.55, 0.85], [1.35, 1.6, 0.9], [1.4, 1.6, 0.9], [1.45, 1.6, 0.9]], thumb: [0.95, 0.55, 0.7] },
+  cradle: { fingers: [[0.32, 0.45, 0.3], [0.36, 0.5, 0.3], [0.42, 0.55, 0.32], [0.5, 0.6, 0.35]], thumb: [0.3, 0.15, 0.2] },
+  flat: { fingers: [[0.06, 0.08, 0.05], [0.04, 0.06, 0.05], [0.06, 0.08, 0.05], [0.1, 0.1, 0.08]], thumb: [0.05, 0.05, 0.1] },
+};
 const REST: Hand = [0.23, -0.46, 0.06, 0.35, 0];
 
 export interface Body { scene: THREE.Group; full: boolean }
@@ -49,11 +58,11 @@ const v = () => new THREE.Vector3(), wrap = (a: number) => Math.atan2(Math.sin(a
 const approach = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 export class Person {
-  object = new THREE.Group(); act: Act = 'rest'; aim: THREE.Vector3 | null = null; gaze: THREE.Vector3 | null = null; smile = 0; nod = 0; shake = 0; surprise = 0; face: number | null = null;
+  object = new THREE.Group(); act: Act = 'rest'; aim: THREE.Vector3 | null = null; gaze: THREE.Vector3 | null = null; /** Something held in a hand whatever else the person is doing. */ holds: Partial<Record<'L' | 'R', Grip>> = {}; /** A place in the world that a hand goes to, whatever else is happening. */ reachTo: Partial<Record<'L' | 'R', { at: THREE.Vector3; grip: Grip }>> = {}; smile = 0; nod = 0; shake = 0; surprise = 0; face: number | null = null;
   speed = 0; pace = 1.15; goal: THREE.Vector2 | null = null; phase: number; holding: THREE.Object3D | null = null; blocked: (x: number, z: number, self: Person) => [number, number] = () => [0, 0]; strike = 0; steps = 0;
   private bones: Record<string, THREE.Bone> = {}; private rest: Record<string, THREE.Quaternion> = {}; private model: Record<string, THREE.Quaternion> = {}; private at: Record<string, THREE.Vector3> = {};
   private faces: THREE.Mesh[] = []; private mouth: Record<string, number> = {}; private hands: [Hand, Hand] = [[...REST], [...REST]]; private leg: number; private size: number; private hipY: number;
-  private turnHead = [0, 0]; private blinkAt: number; private seed: number; private cues: [number, string][] | null = null; private clock: (() => number) | null = null; private lastBeat = 0; private chestTurn = new THREE.Quaternion(); private chestAt = v(); private worldScale = 1; private ratio = 1; private bow = 0;
+  private turnHead = [0, 0]; private blinkAt: number; private seed: number; private cues: [number, string][] | null = null; private clock: (() => number) | null = null; private lastBeat = 0; private chestTurn = new THREE.Quaternion(); private chestAt = v(); private worldScale = 1; private ratio = 1; private bow = 0; private fine = false; private grips: Record<string, number[]> = { L: [], R: [] };
   constructor(body: Body, look?: Look, seed = 1) {
     const rig = body.full ? body.scene : (cloneRig(body.scene) as THREE.Group); this.object.add(rig); this.seed = seed; this.phase = seed * 2.4; this.blinkAt = 1 + seed;
     rig.updateMatrixWorld(true);
@@ -64,6 +73,7 @@ export class Person {
       const mat = m.material as THREE.MeshStandardMaterial, colour = look?.[mat.name as keyof Look];
       if (colour) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(colour === 'striped' ? '#ffffff' : colour); if (colour === 'striped') (m.material as THREE.MeshStandardMaterial).map = striped(); }
     });
+    this.fine = Boolean(this.bones.f21L); if (this.fine) for (const s of ['L', 'R']) { this.at[`knuckle${s}`] = [2, 3, 4, 5].reduce((a, i) => a.add(this.at[`f${i}1${s}`]), v()).multiplyScalar(0.25); this.at[`thumb${s}`] = this.at[`f12${s}`].clone(); }
     this.worldScale = this.bones.chest.getWorldScale(v()).y;
     this.leg = this.at.thighL.y - this.at.footL.y; this.size = this.at.armL.y / 1.42; this.hipY = this.bones.hips.position.y;
   }
@@ -94,7 +104,7 @@ export class Person {
     const elbow = F.copy(d).multiplyScalar(Math.cos(bend) * upper).addScaledVector(pole, Math.sin(bend) * upper).add(root), wrist = G.copy(d).multiplyScalar(len).add(root);
     this.aimBone(arm, `arm${side}`, `fore${side}`, W1.copy(elbow).sub(root).normalize(), QT);
     arm.updateWorldMatrix(false, false); this.aimBone(fore, `fore${side}`, `hand${side}`, W1.copy(wrist).sub(elbow).normalize(), QT);
-    this.turn(`hand${side}`, hand[4], 0, 0); this.turn(`knuckle${side}`, 0, 0, 0); this.curl(side, hand[3]);
+    this.turn(`hand${side}`, hand[4], 0, 0); if (this.fine) this.close(side, hand[3], this.holds[side] || hand[5] || 'loose'); else this.curl(side, hand[3]);
   }
   private aimBone(b: THREE.Bone, from: string, to: string, want: THREE.Vector3, chestTurn: THREE.Quaternion) {
     const was = W2.copy(this.at[to]).sub(this.at[from]).normalize().applyQuaternion(chestTurn);
@@ -110,6 +120,23 @@ export class Person {
       b.quaternion.copy(parent).invert().multiply(Q.setFromAxisAngle(across, -amount * (i ? 1.5 : 1.1))).multiply(parent).multiply(this.rest[n]);
     });
   }
+  /** Every finger joint by itself, and a thumb that comes across the palm to meet them. */
+  private close(side: 'L' | 'R', amount: number, grip: Grip) {
+    const hand = W1.copy(this.at[`knuckle${side}`]).sub(this.at[`hand${side}`]).normalize(), thumb = W2.copy(this.at[`thumb${side}`]).sub(this.at[`hand${side}`]).normalize();
+    const palm = PALM.crossVectors(hand, thumb).normalize().multiplyScalar(side === 'L' ? 1 : -1), across = W3.crossVectors(palm, hand).normalize(), g = GRIPS[grip], k = grip === 'loose' ? amount : 1, kept = this.grips[side]; let n = 0;
+    const ease = (want: number) => { const now = kept[n] === undefined ? want : kept[n] + (want - kept[n]) * this.quick; kept[n] = now; n += 1; return now; };
+    const joint = (name: string, axis: THREE.Vector3, angle: number) => { const b = this.bones[name], parent = this.model[(b.parent as THREE.Bone).name]; b.quaternion.copy(parent).invert().multiply(Q.setFromAxisAngle(axis, angle)).multiply(parent).multiply(this.rest[name]); };
+    g.fingers.forEach((f, i) => f.forEach((a, j) => joint(`f${i + 2}${j + 1}${side}`, across, -ease(a * k))));
+    const tip = THUMB.copy(this.at[`f13${side}`]).sub(this.at[`f11${side}`]).normalize(), over = OVER.crossVectors(tip, palm).normalize(), t = grip === 'loose' ? 0.35 + amount * 0.65 : 1; joint(`f11${side}`, over, ease(g.thumb[0] * t));
+    const bend = THUMB.crossVectors(tip, hand).addScaledVector(over, 0.6).normalize(); joint(`f12${side}`, bend, ease(g.thumb[1] * t)); joint(`f13${side}`, bend, ease(g.thumb[2] * t));
+  }
+  private quick = 1;
+  /** Where something held between finger and thumb should be. */
+  pinch(side: 'L' | 'R', out = v()) { if (!this.fine) return this.hand(side).getWorldPosition(out); return this.bones[`f23${side}`].getWorldPosition(out).add(this.bones[`f13${side}`].getWorldPosition(W1)).multiplyScalar(0.5); }
+  /** The hollow of a closed hand. */
+  palm(side: 'L' | 'R', out = v()) { if (!this.fine) return this.hand(side).getWorldPosition(out); return this.bones[`f22${side}`].getWorldPosition(out).add(this.bones[`f42${side}`].getWorldPosition(W1)).add(this.bones[`hand${side}`].getWorldPosition(W1)).multiplyScalar(1 / 3); }
+  /** A point in the world, as seen from the chest, in this person's own size. */
+  private toHand(at: THREE.Vector3) { const q = W1.copy(at).sub(this.chestAt).applyQuaternion(QI.copy(this.chestTurn).invert()); q.y -= (this.at.armL.y - this.at.chest.y) * 0.92 * this.ratio; return q.divideScalar(this.size * this.ratio); }
   private wanted(time: number): [Hand, Hand] {
     const t = time + this.seed * 3.7, talk = this.speaking, p = this.phase, a = Math.min(1, this.speed / 1.1), l: Hand = [...REST], r: Hand = [...REST];
     l[2] += Math.sin(p) * -0.24 * a + 0.02 * a; r[2] += Math.sin(p) * 0.24 * a + 0.02 * a; l[1] += Math.abs(Math.sin(p)) * 0.035 * a; r[1] += Math.abs(Math.sin(p)) * 0.035 * a;
@@ -118,20 +145,20 @@ export class Person {
     switch (this.act) {
       case 'talk': if (talk) return [[0.17, -0.27 + beat * 0.03, 0.27 + beat * 0.03, 0.25, -0.25], [0.2 + beat * 0.05, -0.2 + Math.sin(t * 2.9) * 0.06, 0.32, 0.15, -0.35]]; break;
       case 'beckon': return [l, [0.26, 0.02 + Math.sin(t * 5) * 0.05, 0.33 - Math.max(0, Math.sin(t * 5)) * 0.12, 0.3 + Math.max(0, Math.sin(t * 5)) * 0.5, -0.4]];
-      case 'refuse': return [[0.10, -0.24, 0.17, 0.3, 0], [0.13 + Math.sin(t * 3.4) * 0.05, -0.02, 0.4, 0.02, -1.15]];
-      case 'offer': return [[0.12, -0.2, 0.42, 0.25, -0.2], [0.12, -0.2, 0.42, 0.25, -0.2]];
-      case 'carry': return [[0.13, -0.24, 0.29, 0.55, 0], [0.13, -0.24, 0.29, 0.55, 0]];
-      case 'spin': return [[0.27, 0.07 + Math.sin(t * 0.9) * 0.025, 0.35, 0.7, 0], [0.03 + Math.sin(t * 7) * 0.012, -0.13 + Math.sin(t * 0.9) * 0.07, 0.29, 0.75, 0]];
-      case 'cloth': return [[0.16 + Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0], [0.16 - Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0]];
-      case 'hammer': { const u = (t * 0.72) % 1, lift = u < 0.62 ? Math.sin((u / 0.62) * Math.PI * 0.5) : Math.max(0, 1 - (u - 0.62) / 0.11); return [[0.12, -0.33, 0.36, 0.5, 0], [0.11 + lift * 0.09, -0.29 + lift * 0.47, 0.4 - lift * 0.16, 1.0, 0]]; }
+      case 'refuse': return [[0.10, -0.24, 0.17, 0.3, 0], [0.13 + Math.sin(t * 3.4) * 0.05, -0.02, 0.4, 0.02, -1.15, 'flat']];
+      case 'offer': return [[0.12, -0.2, 0.42, 0.25, -0.2, 'cradle'], [0.12, -0.2, 0.42, 0.25, -0.2, 'cradle']];
+      case 'carry': return [[0.13, -0.24, 0.29, 0.55, 0, 'cradle'], [0.13, -0.24, 0.29, 0.55, 0, 'cradle']];
+      case 'spin': return [[0.27, 0.07 + Math.sin(t * 0.9) * 0.025, 0.35, 0.7, 0, 'pinch'], [0.03 + Math.sin(t * 7) * 0.012, -0.13 + Math.sin(t * 0.9) * 0.07, 0.29, 0.75, 0, 'pinch']];
+      case 'cloth': return [[0.16 + Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0, Math.sin(t * 1.1) > 0 ? 'pinch' : 'cradle'], [0.16 - Math.sin(t * 1.1) * 0.12, -0.3, 0.4, 0.3, 0, Math.sin(t * 1.1) > 0 ? 'cradle' : 'pinch']];
+      case 'hammer': { const u = (t * 0.72) % 1, lift = u < 0.62 ? Math.sin((u / 0.62) * Math.PI * 0.5) : Math.max(0, 1 - (u - 0.62) / 0.11); return [[0.12, -0.33, 0.36, 0.5, 0], [0.11 + lift * 0.09, -0.29 + lift * 0.47, 0.4 - lift * 0.16, 1.0, 0, 'cradle']]; }
       case 'call': return [[0.11, 0.21, 0.23, 0.2, 0], [0.11, 0.21, 0.23, 0.2, 0]];
       case 'point': if (this.aim) {
         const q = W1.copy(this.aim); this.object.worldToLocal(q); q.y -= 1.3 * this.size; q.normalize(); const left = q.x > 0, reach: Hand = [Math.max(0.05, Math.abs(q.x) * 0.55), q.y * 0.55, Math.max(0.12, q.z * 0.55), 0.12, 0];
         return left ? [reach, r] : [l, reach];
       } break;
       case 'place': if (this.aim) {
-        const k = this.size * this.ratio, q = W1.copy(this.aim).sub(this.chestAt).applyQuaternion(QI.copy(this.chestTurn).invert()); q.y -= (this.at.armL.y - this.at.chest.y) * 0.92 * this.ratio; q.divideScalar(k);
-        const one = (side: number): Hand => [Math.max(0.03, 0.13 + q.x * side), q.y + 0.07, Math.max(0.12, q.z - 0.06), 0.45, -0.2]; return [one(1), one(-1)];
+        const q = this.toHand(this.aim);
+        const one = (side: number): Hand => [Math.max(0.03, 0.13 + q.x * side), q.y + 0.07, Math.max(0.12, q.z - 0.06), 0.45, -0.2, 'cradle']; return [one(1), one(-1)];
       } break;
       default:
     }
@@ -157,8 +184,9 @@ export class Person {
     this.turn('thighL', g.thigh[0], -g.twist, 0.015); this.turn('thighR', g.thigh[1], -g.twist, -0.015); this.turn('shinL', g.shin[0]); this.turn('shinR', g.shin[1]); this.turn('footL', g.foot[0]); this.turn('footR', g.foot[1]);
     const low = this.act === 'place' && this.aim ? THREE.MathUtils.clamp((0.95 - this.aim.y / this.ratio) * 1.05, 0, 0.95) : 0; this.bow = approach(this.bow, low, 4.5, dt);
     const work = this.bow + (this.act === 'hammer' ? 0.16 : this.act === 'cloth' ? 0.28 : 0); this.turn('chest', g.lean + breath * 0.008 + work, -g.twist * 1.7 + (this.act === 'hammer' ? Math.sin((t * 0.72 % 1) * 6.28) * 0.08 : 0), 0);
-    const [wl, wr] = this.wanted(time), rate = this.act === 'hammer' ? 26 : 6.5;
-    this.hands.forEach((h, i) => { const w = i ? wr : wl; for (let k = 0; k < 5; k++) h[k] = approach(h[k], w[k], rate, dt); });
+    const [wl, wr] = this.wanted(time); (['L', 'R'] as const).forEach((side, i) => { const go = this.reachTo[side]; if (!go) return; const q = this.toHand(go.at), into = i ? wr : wl, s = i ? -1 : 1; into[0] = q.x * s; into[1] = q.y - 0.02; into[2] = Math.max(0.1, q.z - 0.07); /* the wrist stops short, so that the palm meets the thing */ into[3] = 0.5; into[4] = go.grip === 'pinch' ? 0.2 : -0.25; into[5] = go.grip; });
+    const rate = this.act === 'hammer' ? 26 : 6.5;
+    this.hands.forEach((h, i) => { const w = i ? wr : wl; for (let k = 0; k < 5; k++) h[k] = approach(h[k] as number, w[k] as number, rate, dt); h[5] = w[5]; }); this.quick = Math.min(1, 9 * dt);
     this.object.updateMatrixWorld(); this.reach('L', this.hands[0]); this.reach('R', this.hands[1]);
     if (this.act === 'hammer') { const beat = Math.floor(t * 0.72 + 0.27); if (beat !== this.lastBeat) { this.strike += 1; this.lastBeat = beat; } }
     // Eyes and head find what the person is attending to
@@ -181,7 +209,7 @@ export class Person {
   }
   /** Where the hands meet, for something carried in front. */
   between(out = v()) { return this.bones.handL.getWorldPosition(out).add(this.bones.handR.getWorldPosition(W1)).multiplyScalar(0.5); }
-  hand(side: 'L' | 'R') { return this.bones[`knuckle${side}`]; }
+  hand(side: 'L' | 'R') { return this.bones[this.fine ? `f31${side}` : `knuckle${side}`]; }
 }
 const ID = new THREE.Quaternion(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QC = new THREE.Quaternion(), QO = new THREE.Quaternion(), QT = new THREE.Quaternion(), QI = new THREE.Quaternion(), E = new THREE.Euler();
-const P = v(), SC = v(), A = v(), B = v(), C = v(), D = v(), F = v(), G = v(), W1 = v(), W2 = v(), W3 = v();
+const P = v(), SC = v(), A = v(), B = v(), C = v(), D = v(), F = v(), G = v(), W1 = v(), W2 = v(), W3 = v(), PALM = v(), THUMB = v(), OVER = v();
