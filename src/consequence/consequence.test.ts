@@ -45,3 +45,11 @@ test('every sequence of choices, for eight days, tells one consistent story', ()
     if (name === 'sleep' && weekday(b) !== 7 && weekday(b) !== 1) expect([where, b.jar.some(p => p.state === 'good')]).toEqual([where, false]); if (weekday(b) === 7) b.jar.filter(p => p.from === b.day - 1).forEach(p => expect([where, p.state]).toEqual([where, 'good']));
     const key = JSON.stringify([b.day, b.hour, b.hands, b.measured, b.eaten, b.laidUp, b.jar]); if (b.day <= 12 && !known.has(key)) { known.add(key); next.push({ run: r }); } })); edge = next; }
   expect(visited).toBeGreaterThan(150); });
+
+test('Sabbath meals use the stored portion, even when called outside the 3D interface', () => {
+  const sabbath = go(...toSixth, 'gatherMuch', 'measure', 'prepare', 'sleep');
+  expect(choose(manna, sabbath, 'wait').refused).toBeTruthy();
+  const noon = { ...sabbath, world: { ...sabbath.world, hour: 'hot' as const } };
+  expect(choose(manna, noon, 'share').refused).toBeTruthy();
+  expect(choose(manna, noon, 'eat').world.jar).toEqual([]);
+});
