@@ -4,7 +4,7 @@
 
 **Done this session:** a new opening in which a gift is refused before anyone explains why; an event director with seeds; five small stories; evidence cards; spinning shown by hand; goats, herald and small talk; all findings of the due diligence review; tools that record films from the scene; the consequence engine with Exodus 16 as tested rules.
 
-**State:** unit tests and the type check pass. Browser tests: see the last CI run, not this page. Counts: PRODUCTION_DASHBOARD.
+**State:** CI passed on 3d529547, both runs. Later commits may only change notes: check. Counts: PRODUCTION_DASHBOARD.
 
 **Night cycle of 31 December:** The Bread of the Morning can be played. `src/manna/` holds the scene, `src/xr/explore.ts` the shared walker, `src/pages/MannaPage.tsx` the page.
 

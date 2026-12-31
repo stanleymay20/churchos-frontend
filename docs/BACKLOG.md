@@ -12,3 +12,4 @@ Top item first. Move finished work to the handover, not here.
 8. Evidence entries for the furnishings of the tabernacle.
 9. Fingers that grip, less stiff sleeves, faces.
 10. Backend: separation between churches, export and deletion (needs no owner decision to write, only to deploy).
+11. The film “Walk through the Bible” fails at the same shot every time: the recorder never sees “Pick up: Scarlet thread” there. Do not simply run it again. Drop that shot or pick the thread up through the engine. The film can use the manna scene too.
