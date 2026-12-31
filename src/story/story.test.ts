@@ -1,6 +1,6 @@
 import { plainText } from '../data/scripture';
 import { character, characters } from './characters';
-import { answer, fresh, greet, line, lines, NAME, note, offer, seeStore, suggest } from './story';
+import { answer, fresh, greet, line, lines, NAME, note, offer, seeStore, suggest, takes } from './story';
 import { Things } from './things';
 import cues from '../data/story.cues.json';
 import fs from 'fs';
@@ -16,6 +16,20 @@ test('an offering is refused every time, whatever was explained first, and no in
   (['weaver', 'smith'] as const).forEach(who => (['blue', 'purple', 'scarlet'] as const).forEach(id => { const m = fresh(); note(m, 'explain'); for (let i = 0; i < 5; i++) offer(m, who, id).forEach(l => expect(['decline', 'decline2', 'still', 's_no']).toContain(l)); }));
   const m = fresh(); offer(m, 'weaver', 'scarlet'); expect(offer(m, 'weaver', 'scarlet')).toEqual(['still', 'decline2']); note(m, 'explain'); expect(offer(m, 'weaver', 'scarlet')).toEqual(['still']); expect(lines.some(l => l.id === 'gift' || /gift from you/i.test(l.text))).toBe(false);
 });
+test('every order of offering, asking and looking: nobody is silent, nothing is accepted, and nobody asks for what was already done', () => {
+  const things = ['scarlet', 'blue', 'wood', 'hammer', 'mirror', 'gold', 'spindle', 'linen', 'board', 'cord'], people = ['guide', 'weaver', 'smith'] as const, seen = new Set<string>(), queue = [fresh()];
+  while (queue.length) {
+    const m = queue.pop()!, key = JSON.stringify([m.met.slice().sort(), m.said.slice().sort(), m.seenStore, Math.min(2, m.declined), m.fed]); if (seen.has(key)) continue; seen.add(key);
+    const next = (change: (n: typeof m) => string[]) => { const n = JSON.parse(JSON.stringify(m)) as typeof m; change(n).forEach(id => note(n, id)); queue.push(n); };
+    people.forEach(who => {
+      things.forEach(t => { if (takes(who, t)) next(n => { const said = offer(n, who, t); expect(said.length).toBeGreaterThan(0); said.forEach(id => expect(line(id).who === who || who === 'weaver').toBe(true)); if (t === 'scarlet' && who !== 'guide') expect(said.some(id => ['decline', 'still', 's_no'].includes(id))).toBe(true); if (said.includes('s_thanks')) n.fed = true; return said; }); });
+      if (!m.met.includes(who)) next(n => { const g = greet(n, who, { behind: false, awayFor: 0 }); return g ? [g] : []; });
+      const asks = suggest(m, who).map(l => l.id); if (m.fed) expect(asks).not.toContain('s_help'); if (asks.includes('told') && who === 'weaver' && !m.declined) expect(asks[0]).not.toBe('told');
+    });
+    next(n => { const s = seeStore(n, false); return s ? [s] : []; });
+  }
+  expect(seen.size).toBeGreaterThan(100);
+});
 test('the guide never says the invented woman made the gate, or how long the work took', () => { expect(line('look').text).toBe('Do you recognise the colours from the workshop? Look at the gate.'); lines.forEach(l => expect(l.text).not.toMatch(/\bher thread\b|months later|some months/i)); });
 test('typed questions find the written answer, or an honest "I do not know"', () => {
   const m = fresh(); ([['What are you doing?', 'weaver', 'spinning'], ['Why are you refusing the materials?', 'weaver', 'explain'], ['Who instructed you?', 'weaver', 'told'], ['What are these colours for?', 'weaver', 'colours'], ['What happened next?', 'guide', 'next'], ['Where is that written?', 'guide', 'written'], ['Why was the sanctuary necessary?', 'guide', 'building'], ['Is this real or invented?', 'guide', 'q_true'], ['How far is the moon?', 'guide', 'q_unknown'], ['Is God telling me to sell my house?', 'guide', 'q_unknown']] as const).forEach(([q, who, id]) => expect([q, answer(m, who, q)]).toEqual([q, id]));
@@ -29,6 +43,6 @@ test('everyone in the workshop has a work, a wish, and ties to the others, and n
   expect(line('cry').text.replace('!', '.')).toBe(plainText('Exodus 36:6').match(/“(.+?)”/)?.[1]); // the herald says the verse and nothing else
 });
 test('wood is taken by the metalworker only, and questions follow what has happened', () => {
-  const m = fresh(); expect(offer(m, 'smith', 'wood')).toEqual(['s_thanks']); expect(offer(m, 'smith', 'scarlet')).toEqual([]); expect(suggest(m, 'smith')[0].id).toBe('s_help'); m.fed = true; expect(suggest(m, 'smith').map(l => l.id)).not.toContain('s_help');
+  const m = fresh(); expect(offer(m, 'smith', 'wood')).toEqual(['s_thanks']); expect(offer(m, 'smith', 'scarlet')).toEqual(['s_no']); expect(suggest(m, 'smith')[0].id).toBe('s_help'); m.fed = true; expect(suggest(m, 'smith').map(l => l.id)).not.toContain('s_help');
   expect(answer(m, 'weaver', 'what is your name')).toBe('w_name'); expect(answer(m, 'smith', 'can I help you')).toBe('s_help');
 });

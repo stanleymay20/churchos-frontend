@@ -15,7 +15,7 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
   const stage = createStage(host, coarse), { renderer, scene, camera, rig } = stage, el = renderer.domElement;
   const visitor: Visitor = { ...o.start, pitch: -0.05, path: [], still: 0, walked: 0 }, eye = new THREE.Vector3(), keys = new Set<string>();
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), spot = new THREE.Vector3(), tmp = new THREE.Vector3(), m4 = new THREE.Matrix4();
-  let now = 0, paused = false, manual = false, mode: 'none' | 'vr' = 'none', after: (() => void) | null = null, bob = 0, override: [THREE.Vector3, THREE.Vector3] | null = null;
+  let now = 0, lower = 0, paused = false, manual = false, mode: 'none' | 'vr' = 'none', after: (() => void) | null = null, bob = 0, override: [THREE.Vector3, THREE.Vector3] | null = null;
   const forward = () => new THREE.Vector3(-Math.sin(visitor.yaw), 0, -Math.cos(visitor.yaw)), far = (x: number, z: number) => Math.hypot(visitor.x - x, visitor.z - z);
   const facing = (x: number, z: number, least = 0.4) => { const d = far(x, z) || 1, f = forward(); return ((x - visitor.x) * f.x + (z - visitor.z) * f.z) / d > least; };
   const walkTo = (x: number, z: number, gap = 0, then: (() => void) | null = null) => { const d = far(x, z), k = Math.max(0, (d - gap) / (d || 1)); visitor.path = o.ground.path([visitor.x, visitor.z], [visitor.x + (x - visitor.x) * k, visitor.z + (z - visitor.z) * k]) || []; after = then; if (!visitor.path.length && then) { after = null; then(); } };
@@ -54,7 +54,7 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
   };
   const update = (dt: number) => {
     now += dt; travel(dt);
-    if (mode === 'vr') { rig.position.set(visitor.x, 0, visitor.z); rig.rotation.y = visitor.yaw; } else if (override) { rig.position.set(0, 0, 0); camera.position.copy(override[0]); camera.lookAt(override[1]); } else { rig.position.set(visitor.x, 0, visitor.z); camera.position.set(0, EYE + Math.sin(visitor.walked * 8.7) * 0.018 * bob, 0); camera.rotation.set(visitor.pitch, visitor.yaw, 0, 'YXZ'); }
+    if (mode === 'vr') { rig.position.set(visitor.x, 0, visitor.z); rig.rotation.y = visitor.yaw; } else if (override) { rig.position.set(0, 0, 0); camera.position.copy(override[0]); camera.lookAt(override[1]); } else { rig.position.set(visitor.x, 0, visitor.z); camera.position.set(0, EYE - lower + Math.sin(visitor.walked * 8.7) * 0.018 * bob, 0); camera.rotation.set(visitor.pitch, visitor.yaw, 0, 'YXZ'); }
     camera.updateWorldMatrix(true, false); camera.getWorldPosition(eye); o.update(dt, now);
   };
   let last = performance.now(), since = last, frames = 0, fps = 0, slow = 0;
@@ -63,6 +63,7 @@ export const createExplorer = (host: HTMLElement, coarse: boolean, o: ExploreOpt
     if (t - since > 1000) { fps = Math.round(frames * 1000 / (t - since)); frames = 0; since = t; slow = fps < 28 && !document.hidden ? slow + 1 : 0; if (slow >= 3 && !o.fullQuality && !renderer.xr.isPresenting && renderer.getPixelRatio() > 0.7) { slow = 0; renderer.setPixelRatio(Math.max(0.7, renderer.getPixelRatio() * 0.8)); resize(); } }
   };
   return {
+    /** Bend down, in metres. */ bend: (d: number) => { lower = o.reducedMotion ? 0 : d; },
     stage, visitor, eye, forward, far, facing, walkTo, hands, enterVR, mode: () => mode, start: () => renderer.setAnimationLoop(loop), now: () => now,
     pause: (on: boolean) => { paused = on; if (on) keys.clear(); else last = performance.now(); },
     test: { manual: (on: boolean) => { manual = on; last = performance.now(); }, step: (dt: number) => { if (!paused) update(dt); renderer.render(scene, camera); }, sim: (dt: number) => { if (!paused) update(dt); }, put: (x: number, z: number) => { visitor.x = x; visitor.z = z; visitor.path = []; }, look: (yaw: number, pitch: number) => { visitor.yaw = yaw; visitor.pitch = pitch; }, camera: (a: [number, number, number] | null, b?: [number, number, number]) => { override = a && b ? [new THREE.Vector3(...a), new THREE.Vector3(...b)] : null; }, stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps }) },

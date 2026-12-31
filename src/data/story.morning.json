@@ -484,6 +484,14 @@
   "text": "That was kind. Stand back now, and watch it catch."
  },
  {
+  "id": "s_no",
+  "who": "smith",
+  "text": "Not to me either. The word went to all of us. No more.",
+  "references": [
+   "Exodus 36:6"
+  ]
+ },
+ {
   "id": "still",
   "who": "weaver",
   "text": "Still no, and still with thanks. We have been told to stop, and there is enough.",

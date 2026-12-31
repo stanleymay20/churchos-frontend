@@ -6,13 +6,14 @@ import { Director, random, State } from './events';
 import { sinai } from '../data/events.sinai';
 import { Ground, Spot } from '../people/ground';
 import { Body, loadBody, Look, Person } from '../people/person';
+import { Self } from '../people/self';
 import { Cues, Voices } from '../people/voices';
 import { loadEnvironment } from '../xr/assets';
 import { CUBIT, EYE, solid } from '../xr/plan';
 import { createSound, Sound } from '../xr/sound';
 import { createStage } from '../xr/stage';
 import { buildSetting, buildWorld, makeKit, tentShape, World } from '../xr/world';
-import { answer, fresh, greet, heard, line, Line, Memory, NAME, note, offer, seeStore, suggest, Who } from './story';
+import { answer, fresh, greet, heard, line, Line, Memory, NAME, note, offer, seeStore, suggest, takes, Who } from './story';
 import { character } from './characters';
 import { Goat, loadGoat } from './goats';
 import { Thing, Things } from './things';
@@ -58,11 +59,11 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const spot = (id: string, name: string, x: number, y: number, z: number, reading?: string) => things.add(id, name, [x, y, z], reading);
   spot('scarlet', 'Scarlet thread', STOOL.x + 0.02, STOOL.top, STOOL.z); spot('blue', 'Blue thread', 5.85, 0.35, 2.4);
   spot('spindle', 'Spindle', BENCH.x + 0.95, BENCH.top, BENCH.z + 0.25, 'spindle'); spot('gold', 'Gold jewellery', BENCH.x + 0.55, BENCH.top, BENCH.z - 0.15, 'gold'); spot('mirror', 'Bronze mirror', BENCH.x + 0.1, BENCH.top, BENCH.z + 0.2, 'mirror');
-  spot('board', 'Piece of acacia', BENCH.x - 0.95, BENCH.top, BENCH.z + 0.25, 'board'); spot('linen', 'Fine linen', BENCH.x - 0.5, BENCH.top, BENCH.z - 0.2, 'linen'); spot('goat', 'Goat hair cloth', BENCH.x - 1.0, BENCH.top, BENCH.z - 0.2, 'goat'); spot('hammer', 'Hammer', BENCH.x - 0.3, BENCH.top, BENCH.z + 0.28, 'hammer');
+  spot('board', 'Piece of acacia', BENCH.x - 0.95, BENCH.top, BENCH.z + 0.25, 'board'); spot('linen', 'Fine linen', BENCH.x - 0.5, BENCH.top, BENCH.z - 0.2, 'linen'); spot('goat', 'Goat hair cloth', BENCH.x - 1.0, BENCH.top, BENCH.z - 0.2, 'goat'); spot('hammer', 'Hammer stone', BENCH.x - 0.3, BENCH.top, BENCH.z + 0.28, 'hammer');
   ['coil1', 'coil2', 'coil3'].forEach((id, i) => spot(id, 'Coil of cord', COILS.x, i * 0.14, COILS.z, 'cord')); spot('wood', 'Firewood', LOGS.x - 0.1, 0.46, LOGS.z + 0.1); spot('bundle', 'Bundle of thread', 17, 0, -5);
 
   // ---- The visitor
-  const visitor = { x: 15.4, z: 0.9, yaw: Math.PI / 2, pitch: -0.02, path: [] as Spot[], still: 0 }, avatar = new Person({ ...farSmith }, { tunic: '#5f7078', scarf: '#cdbd9d', sash: '#3b2a20' }, 9); avatar.object.visible = false; place.add(avatar.object);
+  const visitor = { x: 15.4, z: 0.9, yaw: Math.PI / 2, pitch: -0.02, path: [] as Spot[], still: 0 }, me = new Self(smithy), avatar = me.person; place.add(avatar.object);
   let third = false, now = 0, paused = false, manual = false, mode: 'none' | 'vr' | 'ar' = 'none', inspecting = false, spin = [0, 0], talking: Name | null = null, silence = 0, sound: Sound | null = null, world: World | null = null, wantSound = false, override: { from: THREE.Vector3; to: THREE.Vector3 } | null = null, ledToStore = false, canGo = false, labOn = false;
   const opening = o.opening; let dawn = 0, seed = o.seed, chance = random(seed); const director = new Director(sinai, seed);
   const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(now * 100) / 100, what }); if (events.length > 600) events.shift(); director.tell(what); };
@@ -74,9 +75,9 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const sees = (p: Person) => { const a = Math.atan2(visitor.x - p.x, visitor.z - p.z) - p.object.rotation.y; return Math.cos(a) > 0.15; };
   const around = { get ground() { return ground; }, visitor: (): Spot => [visitor.x, visitor.z], blockedByVisitor: (p: Person) => { if (p === people.guide && !voices.now && !heard(memory, 'excuse')) say('guide', 'excuse'); p.gaze = eye; } };
   const walk = (p: Person, x: number, z: number, pace?: number, near?: number) => go(p, around, x, z, pace, near);
-  Object.values(people).concat(avatar).forEach(p => { p.blocked = (x, z, self) => {
+  Object.values(people).forEach(p => { p.blocked = (x, z, self) => {
     let px = 0, pz = 0; const push = (ox: number, oz: number, r: number) => { const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d > 0.01 && d < r) { const f = (r - d) / r * 1.5; px += dx / d * f - dz / d * f * 0.6; pz += dz / d * f + dx / d * f * 0.6; } };
-    Object.values(people).forEach(q => { if (q !== self && q.object.visible) push(q.x, q.z, 0.95); }); crowd.forEach(c => { if (c.person !== self) push(c.person.x, c.person.z, 0.95); }); if (self !== avatar) push(visitor.x, visitor.z, crowdSet.has(self) ? 3.4 : 0.9); return [px, pz];
+    Object.values(people).forEach(q => { if (q !== self && q.object.visible) push(q.x, q.z, 0.95); }); crowd.forEach(c => { if (c.person !== self) push(c.person.x, c.person.z, 0.95); }); push(visitor.x, visitor.z, crowdSet.has(self) ? 3.4 : 0.9); return [px, pz];
   }; });
 
   // ---- What people do all morning, whether or not anyone is watching
@@ -290,7 +291,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const choose = () => {
     after = null;
     if (mode === 'ar') { anchorHere(); return; }
-    const seen = ray.intersectObjects(place.children, true).filter(h => { for (let q: THREE.Object3D | null = h.object; q; q = q.parent) if (!q.visible) return false; return h.object !== shop.thread && !(h.object as THREE.Sprite).isSprite; })[0];
+    const seen = ray.intersectObjects(place.children, true).filter(h => { for (let q: THREE.Object3D | null = h.object; q; q = q.parent) if (!q.visible) return false; return h.object !== shop.thread && !(h.object as THREE.Sprite).isSprite && !h.object.userData.ignore; })[0];
     if (seen) {
       const id = thingAt(seen.object), n = personAt(seen.object);
       if (id) { pick(id); return; }
@@ -316,10 +317,10 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   const aimed = (n: Name) => { const f = forward(), p = people[n], d = toVisitor(p) || 1; return ((p.x - visitor.x) * f.x + (p.z - visitor.z) * f.z) / d - d * 0.06 + (talking === n ? 0.06 : 0); }; // who you are looking at, not only who is closest
   const nearest = (): Name | null => (['guide', 'weaver', 'smith'] as Name[]).filter(n => people[n].object.visible && toVisitor(people[n]) < 3.2 && facing(people[n].x, people[n].z, 0.55)).sort((a, b) => aimed(b) - aimed(a))[0] || null;
   const looked = (): Thing | null => (memory.place !== 'camp' ? null : things.list().filter(th => !th.holder && !/coil|bundle/.test(th.id) && shop.objects[th.id].visible && dist(visitor, th.at[0], th.at[2]) < 2.3 && facing(th.at[0], th.at[2], 0.86)).sort((a, b) => dist(visitor, a.at[0], a.at[2]) - dist(visitor, b.at[0], b.at[2]))[0] || null);
-  const use = () => { const held = things.heldBy('visitor'), n = nearest(); if (held && n && !inspecting) { api.offer(); return; } if (held) { inspecting = !inspecting; tell(); return; } const th = looked(); if (th) { pick(th.id); return; } if (dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z)) { openStore(); return; } if (n) address(n); };
+  const use = () => { const held = things.heldBy('visitor'), n = nearest(); if (held && n && !inspecting && takes(who(n), held.id)) { api.offer(); return; } if (held) { inspecting = !inspecting; tell(); return; } const th = looked(); if (th) { pick(th.id); return; } if (dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z)) { openStore(); return; } if (n) address(n); };
   const tell = () => {
     const near = talking ? who(talking) : nearest() ? who(nearest() as Name) : null, holding = things.heldBy('visitor'), quiet = !voices.now;
-    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, wondering: director.all(), place: memory.place, session: mode, third };
+    const v: View = { caption, near, ask: near && quiet && (talking || memory.met.includes(near)) ? suggest(memory, near) : [], holding, inspecting, canOffer: holding && near && near !== 'herald' && takes(who(near), holding.id) ? near : null, look: holding ? null : looked(), canOpen: memory.place === 'camp' && !memory.seenStore && dist(visitor, STORE.x, STORE.z) < 3.4 && facing(STORE.x, STORE.z), canGo: canGo && quiet, canFeed: holding?.id === 'wood' && dist(visitor, HEARTH.x, HEARTH.z) < 2.4, atGate: memory.place === 'sanctuary' && Math.abs(visitor.x - 50 * CUBIT) < 11, wondering: director.all(), place: memory.place, session: mode, third };
     const key = JSON.stringify([v.caption?.id, v.near, v.ask.map(a => a.id), holding?.id, inspecting, v.canOffer, v.look?.id, v.canOpen, v.canGo, v.canFeed, v.atGate, v.wondering.map(x => x.state).join(), v.place, mode, third]); if (key !== viewKey) { viewKey = key; o.onView(v); }
   };
 
@@ -333,9 +334,9 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   let source: XRHitTestSource | null = null, lastHit: XRHitTestResult | null = null, anchor: XRAnchor | null = null, scale = 1; const kept = { fog: scene.fog, background: scene.background };
   const setScale = (s: number) => { scale = THREE.MathUtils.clamp(s, 0.01, 1); place.scale.setScalar(scale); return scale; };
   const anchorHere = () => { if (!ring.visible) return; place.position.setFromMatrixPosition(ring.matrix); if (scale === 1) { place.position.x -= SPIN.x + 1.6; place.position.z -= SPIN.z; } place.visible = true; anchor?.delete(); anchor = null; lastHit?.createAnchor?.()?.then(a => { anchor = a; }).catch(() => undefined); };
-  const setMode = (m: 'none' | 'vr' | 'ar') => { mode = m; const ar = m === 'ar'; land.setting.visible = sky.visible = !ar; scene.fog = ar ? null : kept.fog; scene.background = kept.background; place.visible = !ar; ring.visible = false; hands.forEach(c => { c.children[0].visible = m === 'vr'; }); if (!ar) { setScale(1); place.position.set(0, 0, 0); place.quaternion.identity(); crowd.forEach(c => { c.person.object.visible = true; if (c.load) c.load.visible = true; }); } else crowd.forEach(c => { c.person.object.visible = false; if (c.load) c.load.visible = false; }); paint(); o.onSession(m); tell(); };
+  const setMode = (m: 'none' | 'vr' | 'ar') => { mode = m; avatar.object.visible = m === 'none'; const ar = m === 'ar'; land.setting.visible = sky.visible = !ar; scene.fog = ar ? null : kept.fog; scene.background = kept.background; place.visible = !ar; ring.visible = false; hands.forEach(c => { c.children[0].visible = m === 'vr'; }); if (!ar) { setScale(1); place.position.set(0, 0, 0); place.quaternion.identity(); crowd.forEach(c => { c.person.object.visible = true; if (c.load) c.load.visible = true; }); } else crowd.forEach(c => { c.person.object.visible = false; if (c.load) c.load.visible = false; }); paint(); o.onSession(m); tell(); };
   const begin = async (kind: 'immersive-vr' | 'immersive-ar', init: XRSessionInit) => {
-    if (!navigator.xr) throw new Error('unsupported'); const wasThird = third, session = await navigator.xr.requestSession(kind, init); third = false; avatar.object.visible = false; renderer.xr.setReferenceSpaceType(kind === 'immersive-ar' ? 'local' : 'local-floor');
+    if (!navigator.xr) throw new Error('unsupported'); const wasThird = third, session = await navigator.xr.requestSession(kind, init); third = false; me.inside(true); avatar.object.visible = false; renderer.xr.setReferenceSpaceType(kind === 'immersive-ar' ? 'local' : 'local-floor');
     session.addEventListener('end', () => { source?.cancel(); source = null; anchor = null; third = wasThird; setMode('none'); camera.position.set(0, EYE, 0); rig.rotation.y = 0; resize(); });
     camera.clearViewOffset(); if (kind === 'immersive-ar') { rig.position.set(0, 0, 0); rig.rotation.y = 0; } camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); try { await renderer.xr.setSession(session); } catch (x) { await session.end().catch(() => undefined); throw x; } setMode(kind === 'immersive-ar' ? 'ar' : 'vr'); return session;
   };
@@ -343,6 +344,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
   // ---- Every frame
   const resize = () => { if (renderer.xr.isPresenting) return; const w = host.clientWidth || 1, h = host.clientHeight || 1; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 76 : 62; camera.updateProjectionMatrix(); };
   const observer = new ResizeObserver(resize); observer.observe(host); camera.position.set(0, EYE, 0); camera.add(panel); resize();
+  const grasp = new THREE.Vector3(), WIDE: Record<string, number> = { scarlet: 0.1, blue: 0.1, spindle: 0.13, gold: 0.12, mirror: 0.09, board: 0.15, linen: 0.12, goat: 0.13, hammer: 0.055, wood: 0.2 };
   const held = new THREE.Vector3(), tmp = new THREE.Vector3(), steps = new Map<Person, number>(); let hum: ((l: number) => void) | null = null, bob = 0, walked = 0, strikes = 0, tellAt = 0;
   const footfalls = (p: Person) => { if (steps.get(p) !== p.steps) { steps.set(p, p.steps); if (toVisitor(p) < 12) sound?.tap('step', [p.x, 0.05, p.z], 0.5); } };
   const free = (x: number, z: number) => ground.free(x, z) && !(Object.values(people).some(p => p.object.visible && p.distance(x, z) < 0.42 && p.distance(x, z) < p.distance(visitor.x, visitor.z)));
@@ -355,7 +357,7 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     const x0 = visitor.x, z0 = visitor.z; const way = dx || dz ? [0, 0.5, -0.5, 1.0, -1.0, 1.4, -1.4].map(q => [dx * Math.cos(q) - dz * Math.sin(q), dx * Math.sin(q) + dz * Math.cos(q)].map(k => k * Math.cos(q * 0.8))).find(([a, b]) => free(visitor.x + a, visitor.z + b)) : null; // slide round what is in the way
     if (way) { visitor.x += way[0]; visitor.z += way[1]; } else if (!dx && !dz) { /* standing */ } else if (visitor.path.length) { visitor.path = []; if (after) { const go_ = after; after = null; go_(); } }
     const moved = Math.hypot(visitor.x - x0, visitor.z - z0); visitor.still = moved > 0.0005 ? 0 : visitor.still + dt; walked += moved; bob += ((moved > 0.0005 && !o.reducedMotion && mode === 'none' ? 1 : 0) - bob) * Math.min(1, dt * 6); if (Math.floor(walked / 0.72) !== Math.floor((walked - moved) / 0.72)) sound?.tap('step', [visitor.x, 0.05, visitor.z], 0.35);
-    if (third) { avatar.object.position.set(visitor.x, 0, visitor.z); const turn = moved > 0.0005 ? Math.atan2(visitor.x - x0, visitor.z - z0) : avatar.object.rotation.y; avatar.object.rotation.y += Math.atan2(Math.sin(turn - avatar.object.rotation.y), Math.cos(turn - avatar.object.rotation.y)) * Math.min(1, dt * 8); avatar.speed = 0; pushed = moved / Math.max(dt, 0.001); }
+    pushed = moved; if (third) { avatar.object.position.set(visitor.x, 0, visitor.z); const turn = moved > 0.0005 ? Math.atan2(visitor.x - x0, visitor.z - z0) : avatar.object.rotation.y; avatar.object.rotation.y += Math.atan2(Math.sin(turn - avatar.object.rotation.y), Math.cos(turn - avatar.object.rotation.y)) * Math.min(1, dt * 8); }
   };
   let pushed = 0, metAt = 0;
   const meet = () => { // people notice when someone comes close, and only then
@@ -373,20 +375,23 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     (Object.keys(people) as Name[]).forEach(n => { const p = people[n]; if (!p.object.visible) return; minds[n].update(dt); p.update(now, dt); footfalls(p); });
     crowd.forEach(c => { if (!c.person.object.visible) return; const d = toVisitor(c.person), every = d < 14 ? 0 : d < 26 ? 0.034 : 0.07; c.wait += dt; if (c.wait < every) return; c.mind.update(c.wait); c.person.update(now, c.wait); c.wait = 0; if (c.load) { c.person.between(held); place.worldToLocal(held); c.load.position.copy(held); c.load.rotation.y = c.person.object.rotation.y; } footfalls(c.person); });
     if (memory.place === 'camp' && mode !== 'ar') herd(dt);
-    if (third) { avatar.act = things.heldBy('visitor') ? 'carry' : 'rest'; const rot = avatar.object.rotation.y, px = avatar.x, pz = avatar.z; avatar.goal = pushed > 0.05 ? new THREE.Vector2(px + Math.sin(rot) * 3, pz + Math.cos(rot) * 3) : null; avatar.pace = pushed; const b = avatar.blocked; avatar.blocked = () => [0, 0]; avatar.update(now, dt); avatar.blocked = b; avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = rot; }
+    if (mode === 'none') { // the visitor's own body: hands round whatever is held, seen from inside or from behind
+      const mine = things.heldBy('visitor'); let at: THREE.Vector3 | null = null; if (mine) { if (third) { const a = avatar.object.rotation.y; at = grasp.set(visitor.x + Math.sin(a) * 0.34, 1.08, visitor.z + Math.cos(a) * 0.34); } else { camera.getWorldPosition(grasp); at = me.spot(grasp.clone(), visitor.yaw, visitor.pitch, grasp, { far: inspecting ? 0.45 : 0.56, low: inspecting ? 0.2 : 0.42 }); } }
+      me.update(now, dt, { x: visitor.x, z: visitor.z, yaw: third ? avatar.object.rotation.y - Math.PI : visitor.yaw, moved: pushed, held: at, wide: mine && WIDE[mine.id] ? WIDE[mine.id] : 0.09 });
+    }
     // Objects go where their holder's hands are
     things.list().forEach(th => {
       const m = shop.objects[th.id]; if (th.holder === null) { m.position.lerp(tmp.set(...th.at), Math.min(1, dt * 9)); m.rotation.x *= 0.8; m.rotation.z *= 0.8; return; }
       if (th.holder === 'visitor') {
-        if (third) { avatar.between(held); place.worldToLocal(held); held.y += 0.02; m.position.copy(held); m.rotation.set(0, avatar.object.rotation.y, 0); return; }
-        const q = inspecting ? held.set(0, -0.07, -0.55) : held.set(0.27, -0.33, -0.72); if (mode === 'vr') { hands[0].getWorldPosition(q); q.y += 0.03; } else camera.localToWorld(q); place.worldToLocal(q); m.position.lerp(q, 1 - Math.exp(-16 * dt)); if (inspecting) m.rotation.set(spin[1] + 0.5, visitor.yaw + spin[0], 0, 'YXZ'); else m.rotation.set(0.15, visitor.yaw + 0.3, 0, 'YXZ'); return;
+        if (third) { place.worldToLocal(held.copy(grasp)); m.position.copy(held); m.rotation.set(0, avatar.object.rotation.y, 0); return; }
+        const q = held; if (mode === 'vr') { hands[0].getWorldPosition(q); q.y += 0.03; } else { q.copy(grasp); if (th.id === 'wood') q.y -= 0.1; } place.worldToLocal(q); m.position.lerp(q, 1 - Math.exp(-16 * dt)); if (inspecting) m.rotation.set(spin[1] + 0.5, visitor.yaw + spin[0], 0, 'YXZ'); else m.rotation.set(0.15, visitor.yaw + 0.3, 0, 'YXZ'); return;
       }
       const p = people[th.holder as Name]; p.between(held); place.worldToLocal(held); const low = p.act === 'place'; m.position.set(held.x + Math.sin(p.object.rotation.y) * 0.05, held.y - (low ? 0.05 : 0.02), held.z + Math.cos(p.object.rotation.y) * 0.05); m.rotation.set(0, p.object.rotation.y, 0);
     });
     // Her spindle turns only while she is spinning, and is quiet when it stops
-    const w = people.weaver, hand = w.hand('R').getWorldPosition(tmp), upper = w.hand('L').getWorldPosition(held); place.worldToLocal(hand); place.worldToLocal(upper); const spun = w.act === 'spin'; shop.spinning.visible = w.object.visible; const drop = spun ? 0.17 + Math.sin(now * 0.9 + 7) * 0.05 : 0.05;
-    shop.spinning.position.set(hand.x, hand.y - drop, hand.z); if (spun) shop.spinning.rotation.y += dt * 24; shop.thread.visible = spun && w.object.visible; const line3 = shop.thread.geometry.attributes.position as THREE.BufferAttribute; line3.setXYZ(0, upper.x, upper.y, upper.z); line3.setXYZ(1, hand.x, hand.y - drop + 0.13, hand.z); line3.needsUpdate = true; hum?.(spun && w.object.visible && !paused ? 1 : 0);
-    const s = people.smith; s.hand('R').getWorldPosition(tmp); place.worldToLocal(tmp); shop.tool.position.copy(tmp); shop.tool.rotation.set(s.act === 'hammer' ? Math.min(1.1, Math.max(-0.25, (tmp.y - 0.98) * 1.7)) : 0.9, s.object.rotation.y + Math.PI, 0, 'YXZ'); shop.tool.visible = s.object.visible; if (s.strike !== strikes) { strikes = s.strike; if (s.act === 'hammer' && s.object.visible) sound?.tap('hammer', [STONE.x, STONE.top, STONE.z], 0.7); }
+    const w = people.weaver, hand = w.pinch('R', tmp), upper = w.pinch('L', held); place.worldToLocal(hand); place.worldToLocal(upper); const spun = w.act === 'spin'; w.holds = spun ? {} : { L: 'pinch' }; if (!spun) hand.copy(upper); shop.spinning.visible = w.object.visible; const drop = 0.125; // the shaft stays between her finger and thumb
+    shop.spinning.position.set(hand.x, hand.y - drop, hand.z); if (spun) shop.spinning.rotation.y += dt * 24; shop.thread.visible = spun && w.object.visible; const line3 = shop.thread.geometry.attributes.position as THREE.BufferAttribute; line3.setXYZ(0, upper.x, upper.y, upper.z); line3.setXYZ(1, hand.x, hand.y + 0.02, hand.z); line3.needsUpdate = true; hum?.(spun && w.object.visible && !paused ? 1 : 0);
+    const s = people.smith; s.palm('R', tmp); place.worldToLocal(tmp); tmp.y -= 0.018; shop.tool.position.copy(tmp); shop.tool.rotation.set(0, s.object.rotation.y, 0); shop.tool.visible = s.object.visible; if (s.strike !== strikes) { strikes = s.strike; if (s.act === 'hammer' && s.object.visible) sound?.tap('hammer', [STONE.x, STONE.top, STONE.z], 0.7); }
     if (memory.place === 'camp') shop.update(now, dt); else world?.update(now, camera);
     sun.position.set(visitor.x + 34, 21, visitor.z + 24); sun.target.position.set(visitor.x + forward().x * 5, 0, visitor.z + forward().z * 5); if (mode === 'ar') { sun.position.copy(place.position).add(tmp.set(3.4, 5, 2.4)); sun.target.position.copy(place.position); }
     if (now > tellAt) { tellAt = now + 0.2; tell(); } if (mode === 'vr') paint();
@@ -424,19 +429,19 @@ export const createStory = async (host: HTMLElement, o: Options): Promise<StoryE
     noticed: what => { record(what); tell(); },
     ask: id => { const l = line(id), n = (l.who === 'herald' ? 'guide' : l.who) as Name, to = talking && (l.who === 'guide' || l.who === who(talking)) && toVisitor(people[n]) > 6 ? talking : n; if (memory.place === 'sanctuary' || toVisitor(people[n]) < 7) { if (memory.place === 'sanctuary') { voices.hush(); talking = 'guide'; people.guide.gaze = eye; people.guide.act = 'talk'; say('guide', id).then(() => { people.guide.act = 'rest'; talking = null; }); } else address(n, [id]); } else { talking = to; say(to, id).then(() => { if (talking === to) talking = null; }); } },
     question: text => { const n = (nearest() || talking || 'guide') as Name; api.ask(answer(memory, who(n), text)); },
-    offer: () => { const th = things.heldBy('visitor'), n = nearest() || talking; if (!th || !n) return; inspecting = false; record(`visitor offers ${th.id} to ${n}`); const ids = offer(memory, who(n), th.id); if (!memory.met.includes(who(n))) memory.met.push(who(n)); address(n, ids); },
+    offer: () => { const th = things.heldBy('visitor'), n = nearest() || talking; if (!th || !n || !takes(who(n), th.id)) return; inspecting = false; record(`visitor offers ${th.id} to ${n}`); const ids = offer(memory, who(n), th.id); if (!memory.met.includes(who(n))) memory.met.push(who(n)); address(n, ids); },
     putBack: () => { const th = things.heldBy('visitor'); if (!th) return; const f = forward(); if (dist(visitor, th.home[0], th.home[2]) < 4) things.put(th.id); else things.put(th.id, [visitor.x + f.x * 0.8, 0.01, visitor.z + f.z * 0.8]); inspecting = false; record(`visitor puts down ${th.id}`); tell(); },
     feed: () => { if (things.heldBy('visitor')?.id !== 'wood') return; layOnFire(); if (toVisitor(people.smith) < 5 && !minds.smith.busy) address('smith', ['s_thanks']); tell(); },
     inspect: on => { inspecting = on; tell(); }, use, addressNearest: () => { const n = nearest(); if (n) address(n); },
     finished: () => move2('sanctuary'), back: () => move2('camp'), replay: () => { const go_ = () => { settle(true); record('replay'); tell(); }; if (memory.place === 'sanctuary') move2('camp').then(go_); else go_(); },
     pause: on => { paused = on; if (on) { keys.clear(); sound?.context.suspend().catch(() => undefined); } else { last = performance.now(); if (wantSound) sound?.context.resume().catch(() => undefined); } },
     setSound: on => { wantSound = on; if (on && !sound) { sound = createSound([HEARTH.x, 0.4, HEARTH.z]); hum = sound?.whirr([SPIN.x, 1.1, SPIN.z]) || null; } sound?.setOn(on); },
-    third: on => { third = on; avatar.object.visible = on; avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = visitor.yaw + Math.PI; tell(); },
+    third: on => { third = on; me.inside(!on); avatar.object.position.set(visitor.x, 0, visitor.z); avatar.object.rotation.y = visitor.yaw + Math.PI; tell(); },
     enterVR: async () => { await begin('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] }); },
     enterAR: async (overlay, size) => { const s = await begin('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'depth-sensing'], domOverlay: { root: overlay } } as XRSessionInit); setScale(size === 'life' ? 1 : 0.05); const space = await s.requestReferenceSpace('viewer'); source = (await s.requestHitTestSource?.({ space })) || null; },
     arSize: kind => setScale(kind === 'life' ? 1 : kind === 'table' ? 0.05 : scale * (kind === 'smaller' ? 0.8 : 1.25)),
     stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, frames: [...times] }),
-    state: () => ({ now, seed, opening, events: Object.fromEntries(director.all().map(x => [x.id, x.state])), visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
+    state: () => ({ now, seed, opening, hands: things.heldBy('visitor') && mode === 'none' ? me.gap(grasp) : null, events: Object.fromEntries(director.all().map(x => [x.id, x.state])), visitor: { x: visitor.x, z: visitor.z, yaw: visitor.yaw }, talking, mode, scale, place: memory.place, memory: JSON.parse(JSON.stringify(memory)), things: things.list().map(x => ({ id: x.id, holder: x.holder, at: x.at })), people: Object.fromEntries((Object.keys(people) as Name[]).map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act, speed: people[n].speed, busy: minds[n].busy, speaking: people[n].speaking, visible: people[n].object.visible }])), landVisible: land.setting.visible, placeVisible: place.visible, goat: goats[0] ? { x: goats[0].x, z: goats[0].z, doing: raid } : null, voice: voices.now?.id || null, uncovered: shop.veil.scale.x < 0.6 }),
     manual: on => { manual = on; last = performance.now(); }, step: dt => { if (!paused) update(dt); draw(); }, sim: dt => { if (!paused) update(dt); }, look: (yaw, pitch) => { visitor.yaw = yaw; visitor.pitch = pitch; }, put: (x, z) => { visitor.x = x; visitor.z = z; visitor.path = []; }, camera: (from, to) => { override = from && to ? { from: new THREE.Vector3(...from), to: new THREE.Vector3(...to) } : null; if (!override) camera.rotation.set(0, 0, 0); }, log: () => [...events],
     lab: () => { labOn = true; voices.hush(); talking = null; const p = people.guide; things.put('coil1'); p.object.position.set(9.7, 0, 3.0); p.object.rotation.y = 0.9; p.act = 'rest'; memory.met.push('guide');
       minds.guide.restart(function* walkTest(): Doing { // the movement sequence asked for in the directive

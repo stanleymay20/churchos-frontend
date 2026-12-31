@@ -108,6 +108,11 @@
   ]
  },
  {
+  "id": "first",
+  "who": "noa",
+  "text": "Not into that jar. Empty it first."
+ },
+ {
   "id": "layup",
   "who": "noa",
   "text": "Tomorrow is a rest. Bake what you want to bake, boil what you want to boil, and lay up the rest until the morning. That is what he said.",

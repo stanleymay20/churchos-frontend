@@ -6,6 +6,7 @@ import { Camp, manna, weekday } from '../data/scenario.manna';
 import { act, Doing, face, go, Mind, until, wait } from '../people/mind';
 import { Ground, Spot } from '../people/ground';
 import { loadBody, Person } from '../people/person';
+import { Self } from '../people/self';
 import { Cues, Voices } from '../people/voices';
 import { loadEnvironment } from '../xr/assets';
 import { createExplorer } from '../xr/explore';
@@ -27,8 +28,8 @@ const DAYS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 export const createManna = async (host: HTMLElement, o: Options): Promise<MannaEngine> => {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('no-graphics'); probe.getExtension('WEBGL_lose_context')?.loseContext();
   const coarse = window.matchMedia('(pointer: coarse)').matches, { textures: t, heights } = await loadEnvironment(), clock = { value: 0 };
-  const [mother, father, oldWoman, farMan, farWoman, farChild] = await Promise.all([loadBody('weaver', true, t), loadBody('smith', true, t), loadBody('elder', true, t), loadBody('guide', false, t), loadBody('weaver', false, t), loadBody('child', false, t)]);
-  const people: Record<Who, Person> = { noa: new Person(mother, { tunic: '#8f5a41', scarf: 'striped', sash: '#3d4f5e' }, 5), elon: new Person(father, { tunic: '#6f7a63', scarf: '#9a4a34', sash: '#4a2c20' }, 6), gran: new Person(oldWoman, { tunic: '#5a5560', scarf: '#54667a', sash: '#7c5a3a' }, 7) }, names = Object.keys(people) as Who[];
+  const [mother, father, oldWoman, farMan, farWoman, farChild] = await Promise.all([loadBody('noa', true, t), loadBody('elon', true, t), loadBody('gran', true, t), loadBody('guide', false, t), loadBody('weaver', false, t), loadBody('child', false, t)]);
+  const people: Record<Who, Person> = { noa: new Person(mother, undefined, 5), elon: new Person(father, undefined, 6), gran: new Person(oldWoman, undefined, 7) }, names = Object.keys(people) as Who[];
   const crowd: { person: Person; mind: Mind }[] = [], ground = new Ground(-34, -14, 34, 34, 0.25, blocked);
   let run: Run<Camp> = o.saved ? resume(manna, o.saved) : begin(manna), scoops = 0, opened = false, done = false, searched = false, talking: Who | null = null, caption: Line | null = null, sound: Sound | null = null, wantSound = false, key = '', dark = false, paused = false, said: string[] = [];
   const events: { t: number; what: string }[] = [], record = (what: string) => { events.push({ t: Math.round(x.now() * 100) / 100, what }); };
@@ -43,7 +44,7 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
   const land = buildSetting(t, heights, coarse ? 'light' : 'full', kit, false, h => 46 * (1 - Math.exp(-h / 26))); scene.add(land.setting);
   const camp = buildCamp(t, kit, coarse); scene.add(camp.group);
   const sun = new THREE.DirectionalLight('#ffd9a8', 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 110 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03; const fill = new THREE.HemisphereLight('#b9cdea', '#edc79c', 1.4); scene.add(sun, sun.target, fill);
-  names.forEach(n => scene.add(people[n].object));
+  names.forEach(n => scene.add(people[n].object)); const me = new Self(father, { tunic: '#7a6a55', scarf: '#cdbd9d', sash: '#3b2a20' }); scene.add(me.person.object); let walkedBefore = 0, stoop = 0, stoopFor = 0; const reachAt = new THREE.Vector3(), grasp = new THREE.Vector3();
 
   // ---- Light for each part of the day
   const LIGHT = { early: { dir: [46, 7.5, 40], sun: '#ffc48c', power: 2.5, sky: '#a9bfe2', low: '#d9b48e', fill: 1.55, haze: '#d8c2ae', air: 1.9 }, hot: { dir: [14, 52, 22], sun: '#fff1da', power: 4.6, sky: '#c4d6ee', low: '#edc79c', fill: 1.9, haze: '#e6d6ba', air: 1.1 }, evening: { dir: [-50, 6, 26], sun: '#ff8a48', power: 2.6, sky: '#a79cc0', low: '#d98f68', fill: 1.2, haze: '#d9a98a', air: 3.4 } };
@@ -87,9 +88,9 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
     if (dark) return []; const l: Deed[] = [], ordinary = weekday(w()) !== 7 && weekday(w()) !== 6;
     if (at(JAR, 2.0) && held() && !opened) l.push('open'); if (at(JAR, 2.0) && foul() && opened) l.push('clean');
     if (scoops && at(MAT, 2.3)) l.push('measure');
-    if (w().measured && !w().eaten && at(MAT, 2.6)) { if (weekday(w()) === 6) l.push('prepare'); else { l.push('eat'); if (ordinary) l.push('keep'); } }
+    if (w().measured && !w().eaten && at(MAT, 2.6)) { if (weekday(w()) === 6) { if (!foul()) l.push('prepare'); } else { l.push('eat'); if (ordinary && !foul()) l.push('keep'); } }
     if (weekday(w()) === 7 && opened && !w().eaten && !foul() && at(MAT, 2.8)) l.push('eat');
-    if (w().hour === 'hot' && !w().eaten && !w().measured && at(MAT, 2.8)) l.push('eat');
+    if (w().hour === 'hot' && !w().eaten && !w().measured && at(MAT, 2.8) && !(weekday(w()) === 6 && foul())) l.push('eat');
     if (w().hour === 'early' && !w().measured && v.z > FIELD - 1.2 && scoops < 8) l.push(rest() ? 'search' : 'gather');
     if (w().hour === 'early' && !w().measured && !scoops && at(FIRE, 1.9) && !rest()) l.push('sit');
     if (w().eaten && !done && at(BED, 2.6)) l.push('sleep'); return rest() && searched ? l.filter(d => d !== 'search') : l;
@@ -98,10 +99,10 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
   const busy = { left: 0 };
   const deed = (d: Deed, meant = false) => {
     if (!deeds().includes(d) || busy.left > 0) return; const sixth = weekday(w()) === 6, before = run.outcomes.some(z => z.rule === 'foul');
-    if (d === 'gather') { const f = x.forward(); scoops += 1; busy.left = 0.7; camp.taken(v.x + f.x * 0.9, v.z + f.z * 0.9); camp.carry(scoops); sound?.tap('cloth', [v.x + f.x, 0.1, v.z + f.z], 0.8); record(`gathers ${scoops}`); }
-    if (d === 'search') { searched = true; take('gatherLittle'); tellAll('looked'); }
+    if (d === 'gather') { const f = x.forward(); scoops += 1; busy.left = 1.15; stoopFor = 1.6; reachAt.set(v.x + f.x * 0.56 - f.z * 0.1, 0.08, v.z + f.z * 0.56 + f.x * 0.1); camp.taken(reachAt.x, reachAt.z); camp.carry(scoops); sound?.tap('cloth', [v.x + f.x, 0.1, v.z + f.z], 0.8); record(`gathers ${scoops}`); }
+    if (d === 'search') { searched = true; take('search'); tellAll('looked'); }
     if (d === 'sit') { take('wait'); camp.ground(false, true); tellAll('melted'); }
-    if (d === 'measure') { take(scoops > 3 ? 'gatherMuch' : 'gatherLittle'); take('measure'); const lot = scoops > 3; scoops = 0; camp.carry(-1); camp.serve(4); sound?.tap('wood', [MAT.x, 0.1, MAT.z], 0.5); if (sixth) tellAll('twice', 'layup', before ? 'after' : 'new'); else tellAll(lot ? 'much' : 'little', ...(said.includes('leave') ? [] : ['leave'])); }
+    if (d === 'measure') { take(scoops > 3 ? 'gatherMuch' : 'gatherLittle'); take('measure'); const lot = scoops > 3; scoops = 0; camp.carry(-1); camp.serve(4); sound?.tap('wood', [MAT.x, 0.1, MAT.z], 0.5); if (sixth) tellAll('twice', ...(foul() ? ['first'] : []), 'layup', before ? 'after' : 'new'); else tellAll(lot ? 'much' : 'little', ...(said.includes('leave') ? [] : ['leave'])); }
     if (d === 'eat') { if (take(w().hour === 'hot' && !w().measured && !rest() ? 'share' : 'eat')) { camp.serve(0); camp.jar(false, good() ? 'good' : 'nothing'); if (rest()) { done = true; tellAll('rest'); } else { camp.ground(false, true); tellAll('taste', 'empty'); } } }
     if (d === 'keep') { if (!meant) return; if (take('keepSome', true)) { camp.serve(0); camp.jar(false, 'good'); camp.ground(false, true); opened = false; tellAll('putby'); } }
     if (d === 'prepare') { if (take('prepare')) { camp.serve(0); camp.jar(false, 'good'); camp.ground(false, true); opened = false; } }
@@ -139,7 +140,11 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
     voices.tick(); if (Boolean(voices.now) !== ducked) { ducked = Boolean(voices.now); sound?.duck(ducked); }
     light(dt); const f = x.eye, l = x.stage.camera.getWorldDirection(hold); sound?.listen(f.x, f.y, f.z, l.x, l.z);
     family.update(dt); names.forEach(n => { minds[n].update(dt); people[n].update(now, dt); footfall(people[n]); }); crowd.forEach(c => { c.mind.update(dt); c.person.update(now, dt); footfall(c.person); });
-    camp.update(now, dt); if (camp.basket.visible) { if (x.mode() === 'vr') x.hands[0].getWorldPosition(hold); else x.stage.camera.localToWorld(hold.set(0.27, -0.47 + Math.sin(v.walked * 8.7) * 0.004, -0.72)); camp.basket.position.lerp(hold, 1 - Math.exp(-16 * dt)); camp.basket.rotation.y = v.yaw; }
+    camp.update(now, dt); stoopFor -= dt; stoop += ((stoopFor > 0 ? 1 : 0) - stoop) * Math.min(1, dt * 6); x.bend(stoop * 0.86);
+    const mine = me.person.object, vr = x.mode() === 'vr'; mine.visible = !vr; if (!vr) { // both hands on the basket. To gather, one hand goes down to the ground and back
+      const carries = camp.basket.visible, down = busy.left > 0.3 && stoop > 0.15; if (carries) { x.stage.camera.getWorldPosition(hold); me.spot(hold, v.yaw, v.pitch, grasp, { right: -0.2 * stoop }); grasp.y = Math.max(0.3, grasp.y); }
+      me.update(now, dt, { x: v.x, z: v.z, yaw: v.yaw, moved: v.walked - walkedBefore, pitch: v.pitch, drop: o.reducedMotion ? 0 : stoop * 0.86, held: carries ? grasp : null, wide: 0.168, reach: down ? reachAt : null }); }
+    walkedBefore = v.walked; if (camp.basket.visible) { if (vr) x.hands[0].getWorldPosition(hold); else hold.copy(grasp).setY(grasp.y - 0.1); camp.basket.position.lerp(hold, 1 - Math.exp(-22 * dt)); camp.basket.rotation.y = v.yaw; }
     if (now > tellAt) { tellAt = now + 0.2; tell(); }
   };
   function showSigns() { const n = near(), day = weekday(w()), l: [string, string][] = x.mode() === 'vr' ? [...deeds().map(d => [d, d === 'keep' && sure ? 'Moses said to leave none until the morning. Press again to keep some' : deedLabel(d, day, w().hour)] as [string, string]), ...(n && !voices.now && !talkingNow ? QUESTIONS.filter(q => !said.includes(q)).slice(0, 2).map(q => [q, line(q).question as string] as [string, string]) : [])] : []; signs.show(l, v.x, v.z, v.yaw); signs.caption(x.mode() === 'vr' && caption ? `${NAME[caption.who]}: ${caption.text}` : ''); }
@@ -152,7 +157,7 @@ export const createManna = async (host: HTMLElement, o: Options): Promise<MannaE
     deed, ask, press: id => { signs.press(id, tapped); }, replay: () => { voices.hush(); queue.length = 0; family.restart(host_); talkingNow = false; run = begin(manna); scoops = 0; opened = done = searched = dark = greeted = ruled = false; said = []; camp.ground(true, false); camp.carry(0); camp.serve(0); camp.jar(false, 'nothing'); placeAll(); light(-1); greeted = false; record('replay'); tellAll('wake'); greeted = true; tell(); },
     pause: on => { paused = on; x.pause(on); if (on) sound?.context.suspend().catch(() => undefined); else if (wantSound) sound?.context.resume().catch(() => undefined); },
     setSound: on => { wantSound = on; if (on && !sound) sound = createSound([FIRE.x, 0.4, FIRE.z]); sound?.setOn(on); }, enterVR: x.enterVR, dispose: () => { voices.hush(); x.dispose(); sound?.dispose(); },
-    state: () => ({ now: x.now(), paused, visitor: { x: v.x, z: v.z, yaw: v.yaw }, day: weekday(w()), hour: w().hour, jar: w().jar, eaten: w().eaten, scoops, opened, done, dark, voice: voices.now?.id || null, deeds: deeds(), actions: run.actions, outcomes: run.outcomes.map(z => z.rule), grains: camp.grains.visible, signs: signs.list(), mode: x.mode(), people: Object.fromEntries(names.map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act }])) }),
+    state: () => ({ now: x.now(), paused, stoop: Math.round(stoop * 100) / 100, hands: camp.basket.visible && x.mode() === 'none' ? me.gap(grasp) : null, reach: x.mode() === 'none' && busy.left > 0.3 ? me.gap(reachAt)[1] : null, visitor: { x: v.x, z: v.z, yaw: v.yaw }, day: weekday(w()), hour: w().hour, jar: w().jar, eaten: w().eaten, scoops, opened, done, dark, voice: voices.now?.id || null, deeds: deeds(), actions: run.actions, outcomes: run.outcomes.map(z => z.rule), grains: camp.grains.visible, signs: signs.list(), mode: x.mode(), people: Object.fromEntries(names.map(n => [n, { x: people[n].x, z: people[n].z, act: people[n].act }])) }),
     log: () => [...events], ...x.test,
   };
 };
