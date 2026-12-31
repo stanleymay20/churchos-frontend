@@ -5,14 +5,14 @@ import json, re, subprocess, sys, pathlib, numpy as np, sherpa_onnx, soundfile a
 root = pathlib.Path(__file__).resolve().parents[2]
 model, rhubarb = pathlib.Path(sys.argv[1]), sys.argv[2]
 script = sys.argv[3] if len(sys.argv) > 3 else 'guide'   # 'guide' for the Tabernacle, 'morning' for Episode One
-SCRIPTS = {'guide': ('src/data/guide.tabernacle.json', 'src/data/guide.cues.json'), 'morning': ('src/data/story.morning.json', 'src/data/story.cues.json')}
+SCRIPTS = {'guide': ('src/data/guide.tabernacle.json', 'src/data/guide.cues.json'), 'morning': ('src/data/story.morning.json', 'src/data/story.cues.json'), 'manna': ('src/data/story.manna.json', 'src/data/story.manna.cues.json')}
 source, cue_file = (root/p for p in SCRIPTS[script])
 LINES = [{'id': l['id'], 'reply': l.get('reply') or l['text'], 'who': l.get('who', 'guide')} for l in json.loads(source.read_text())]
-VOICES = {'guide': (26, 0.9), 'weaver': (21, 0.88), 'smith': (27, 0.95), 'herald': (24, 0.86), 'elder': (22, 0.84)}  # bm_george, bf_emma, bm_lewis, bm_daniel, bf_isabella
+VOICES = {'guide': (26, 0.9), 'weaver': (21, 0.88), 'smith': (27, 0.95), 'herald': (24, 0.86), 'elder': (22, 0.84), 'noa': (20, 0.9), 'elon': (25, 0.92), 'gran': (23, 0.82)}  # bm_george, bf_emma, bm_lewis, bm_daniel, bf_isabella
 EXTRA = {'bezalel': 'b ˈ ɛ z ə l ɛ l', 'oholiab': 'ə h ˈ Q l i æ b', 'brooches': 'b ɹ ˈ Q ʧ ɪ z',
          'measurements': 'm ˈ ɛ ʒ ə m ə n t s', 'altars': 'ˈ ɔː l t ə z',
          'christians': 'k ɹ ˈ ɪ s ʧ ᵊ n z', 'craftsmen': 'k ɹ ˈ ɑ ː f t s m ə n', 'curtains': 'k ˈ ɜ ː t ᵊ n z', "goats'": 'ɡ ˈ Q t s', 'lasts': 'l ˈ ɑ ː s t s',
-         'lived': 'l ˈ ɪ v d', 'live': 'l ˈ ɪ v', 'makes': 'm ˈ A k s', 'paul': 'p ˈ ɔ ː l', 'fibres': 'f ˈ I b ə z', "priests'": 'p ɹ ˈ i ː s t s', 'asked': 'ˈ ɑ ː s k t', 'baskets': 'b ˈ ɑ ː s k ɪ t s', 'garments': 'ɡ ˈ ɑ ː m ə n t s', "morning's": 'm ˈ ɔ ː n ɪ ŋ z', 'passed': 'p ˈ ɑ ː s t', 'announced': 'ə n ˈ W n s t', 'adah': 'ˈ A d ə', 'hanan': 'h ˈ A n ə n', 'shemer': 'ʃ ˈ i ː m ə', 'carries': 'k ˈ a ɹ ɪ z', 'collecting': 'k ə l ˈ ɛ k t ɪ ŋ'}
+         'lived': 'l ˈ ɪ v d', 'live': 'l ˈ ɪ v', 'makes': 'm ˈ A k s', 'paul': 'p ˈ ɔ ː l', 'fibres': 'f ˈ I b ə z', "priests'": 'p ɹ ˈ i ː s t s', 'asked': 'ˈ ɑ ː s k t', 'baskets': 'b ˈ ɑ ː s k ɪ t s', 'garments': 'ɡ ˈ ɑ ː m ə n t s', "morning's": 'm ˈ ɔ ː n ɪ ŋ z', 'passed': 'p ˈ ɑ ː s t', 'announced': 'ə n ˈ W n s t', 'adah': 'ˈ A d ə', 'hanan': 'h ˈ A n ə n', 'elim': 'ˈ i ː l ɪ m', 'ones': 'w ˈ ʌ n z', 'shemer': 'ʃ ˈ i ː m ə', 'carries': 'k ˈ a ɹ ɪ z', 'collecting': 'k ə l ˈ ɛ k t ɪ ŋ'}
 known = (model/'lexicon-gb-en.txt').read_text()
 altar = next(l.split(' ', 1)[1] for l in known.splitlines() if l.startswith('altar '))
 EXTRA['altars'] = altar + ' z'

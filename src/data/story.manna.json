@@ -1,0 +1,217 @@
+[
+ {
+  "id": "wake",
+  "who": "noa",
+  "text": "You are awake. Good. Go and look outside, before the sun is up."
+ },
+ {
+  "id": "there",
+  "who": "elon",
+  "text": "It is there again. Small and round, like frost on the ground.",
+  "references": [
+   "Exodus 16:14"
+  ]
+ },
+ {
+  "id": "rule",
+  "who": "noa",
+  "text": "An omer for each of us, and there are four of us. That is what Moses told everyone.",
+  "references": [
+   "Exodus 16:16"
+  ]
+ },
+ {
+  "id": "leave",
+  "who": "elon",
+  "text": "And leave none of it until the morning. He said that too.",
+  "references": [
+   "Exodus 16:19"
+  ]
+ },
+ {
+  "id": "much",
+  "who": "noa",
+  "text": "You gathered all that? Measure it. There. An omer each, and nothing over.",
+  "references": [
+   "Exodus 16:17-18"
+  ]
+ },
+ {
+  "id": "little",
+  "who": "noa",
+  "text": "Is that all? Measure it. There. An omer each. Nobody goes short.",
+  "references": [
+   "Exodus 16:17-18"
+  ]
+ },
+ {
+  "id": "taste",
+  "who": "gran",
+  "text": "White, like coriander seed. And it tastes of honey.",
+  "references": [
+   "Exodus 16:31"
+  ]
+ },
+ {
+  "id": "putby",
+  "who": "elon",
+  "text": "You are putting some by? Well. We will see in the morning."
+ },
+ {
+  "id": "empty",
+  "who": "gran",
+  "text": "An empty jar. I never sleep well beside an empty jar."
+ },
+ {
+  "id": "smell",
+  "who": "gran",
+  "text": "What is that smell?"
+ },
+ {
+  "id": "worms",
+  "who": "noa",
+  "text": "Worms. You are not the only one. Tip it out, and come. There is more on the ground.",
+  "references": [
+   "Exodus 16:20-21"
+  ]
+ },
+ {
+  "id": "angry",
+  "who": "elon",
+  "text": "Moses was angry with the ones who did it. And this morning the bread came all the same.",
+  "references": [
+   "Exodus 16:20-21"
+  ]
+ },
+ {
+  "id": "again",
+  "who": "elon",
+  "text": "There, you see? It came again.",
+  "references": [
+   "Exodus 16:21"
+  ]
+ },
+ {
+  "id": "melted",
+  "who": "elon",
+  "text": "It has melted. I went out before you were up. Come, there is enough.",
+  "references": [
+   "Exodus 16:21"
+  ]
+ },
+ {
+  "id": "twice",
+  "who": "elon",
+  "text": "Twice as much today. Two omers for each of us.",
+  "references": [
+   "Exodus 16:22"
+  ]
+ },
+ {
+  "id": "layup",
+  "who": "noa",
+  "text": "Tomorrow is a rest. Bake what you want to bake, boil what you want to boil, and lay up the rest until the morning. That is what he said.",
+  "references": [
+   "Exodus 16:23"
+  ]
+ },
+ {
+  "id": "after",
+  "who": "gran",
+  "text": "Until the morning? After yesterday?"
+ },
+ {
+  "id": "new",
+  "who": "gran",
+  "text": "Keep it until the morning? That is new."
+ },
+ {
+  "id": "sound",
+  "who": "noa",
+  "text": "No worms. And it smells as it did yesterday.",
+  "references": [
+   "Exodus 16:24"
+  ]
+ },
+ {
+  "id": "none",
+  "who": "elon",
+  "text": "There is none out there today. We were told. Come and sit down.",
+  "references": [
+   "Exodus 16:25-26"
+  ]
+ },
+ {
+  "id": "looked",
+  "who": "gran",
+  "text": "You went to look? You were not alone. Sit with us.",
+  "references": [
+   "Exodus 16:27"
+  ]
+ },
+ {
+  "id": "shared",
+  "who": "noa",
+  "text": "Next door they had some over. They have brought it to us. Eat."
+ },
+ {
+  "id": "rest",
+  "who": "gran",
+  "text": "A whole day, and nothing to carry. I had forgotten what that is like."
+ },
+ {
+  "id": "q_what",
+  "who": "noa",
+  "text": "That is just what we said, the first morning. What is it? Moses told us that it was the bread Yahweh had given us to eat.",
+  "references": [
+   "Exodus 16:15"
+  ],
+  "question": "What is this?",
+  "words": "what manna white stuff thing bread name"
+ },
+ {
+  "id": "q_why",
+  "who": "elon",
+  "text": "He said that it would test us, whether we would walk in his law or not. It is harder than it sounds. You go to sleep, and the jar is empty.",
+  "references": [
+   "Exodus 16:4"
+  ],
+  "question": "Why not keep some?",
+  "words": "why keep save store leave night test"
+ },
+ {
+  "id": "q_hungry",
+  "who": "gran",
+  "text": "We were. And we complained of it. We said that in Egypt we had sat beside pots of meat, and eaten our fill of bread.",
+  "references": [
+   "Exodus 16:2-3"
+  ],
+  "question": "Were you hungry before?",
+  "words": "hungry food egypt before complain meat"
+ },
+ {
+  "id": "q_where",
+  "who": "elon",
+  "text": "Between Elim and Sinai. We have not come to the mountain yet.",
+  "references": [
+   "Exodus 16:1"
+  ],
+  "question": "Where are we?",
+  "words": "where place mountain sinai map"
+ },
+ {
+  "id": "q_real",
+  "who": "noa",
+  "text": "The bread, the worms and the sixth day are in Exodus, chapter sixteen. This tent and the three of us are made up.",
+  "references": [
+   "Exodus 16:14-27"
+  ],
+  "question": "What here is certain?",
+  "words": "real true certain invented made up bible"
+ },
+ {
+  "id": "q_unknown",
+  "who": "noa",
+  "text": "I do not have an answer to that. Search the Scriptures, and ask someone you trust."
+ }
+]

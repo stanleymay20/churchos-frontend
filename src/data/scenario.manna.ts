@@ -1,19 +1,20 @@
 import type { Scenario } from '../consequence/engine';
 
-/** The Bread of the Morning, Exodus 16. Four people in the tent. The visitor arrives on the fourth day of the week. */
+/** The Bread of the Morning, Exodus 16. Four people in the tent. The visitor wakes on the fifth day of the week, so that the sixth and the seventh follow. */
 export interface Portion { omers: number; from: number; state: 'good' | 'foul' }
 export interface Camp { day: number; hour: 'early' | 'hot' | 'evening'; heads: number; hands: number; measured: boolean; jar: Portion[]; eaten: boolean; laidUp: boolean; heard: string[]; mornings: number }
 export const weekday = (w: Camp) => ((w.day - 1) % 7) + 1;
 const SIXTH = 6, SEVENTH = 7, need = (w: Camp) => w.heads * (weekday(w) === SIXTH ? 2 : 1), good = (w: Camp) => w.jar.filter(p => p.state === 'good').reduce((n, p) => n + p.omers, 0);
 const gather = (label: string) => ({ label, stops: (w: Camp) => w.hour === 'evening' ? 'It is evening.' : w.hands || w.measured ? 'You have already gathered today.' : null, apply: (w: Camp) => ({ ...w, hands: weekday(w) === SEVENTH || w.hour === 'hot' ? 0 : -1 }) });
 export const manna: Scenario<Camp> = {
-  id: 'manna', version: 1, hypothetical: false,
-  start: () => ({ day: 4, hour: 'early', heads: 4, hands: 0, measured: false, jar: [], eaten: false, laidUp: false, heard: [], mornings: 1 }),
+  id: 'manna', version: 2, hypothetical: false,
+  start: () => ({ day: 5, hour: 'early', heads: 4, hands: 0, measured: false, jar: [], eaten: false, laidUp: false, heard: [], mornings: 1 }),
   actions: {
     gatherMuch: gather('Gathered a great deal'), gatherLittle: gather('Gathered a little'),
     wait: { label: 'Waited until the sun was hot', stops: w => w.hour === 'early' ? null : 'The morning has gone.', apply: w => ({ ...w, hour: 'hot' }) },
     measure: { label: 'Measured it with an omer', stops: w => w.hands ? null : 'There is nothing to measure.', apply: w => ({ ...w, hands: 0, measured: true, jar: [...w.jar, { omers: need(w), from: w.day, state: 'good' }] }) },
     eat: { label: 'Shared a meal', stops: w => w.eaten ? 'Everyone has eaten.' : good(w) >= w.heads ? null : 'There is not enough that is good to eat.', apply: w => { let left = w.heads; return { ...w, eaten: true, hour: 'evening', jar: w.jar.map(p => { if (p.state === 'foul') return p; const take = Math.min(left, p.omers); left -= take; return { ...p, omers: p.omers - take }; }).filter(p => p.omers > 0) }; } },
+    share: { label: 'Ate what the others had gathered', stops: w => w.eaten ? 'Everyone has eaten.' : w.hour !== 'hot' ? 'There is still some on the ground.' : null, apply: w => ({ ...w, eaten: true, hour: 'evening', laidUp: weekday(w) === SIXTH, jar: [...w.jar, ...(weekday(w) === SIXTH ? [{ omers: w.heads, from: w.day, state: 'good' as const }] : [])] }) },
     /** Holding some back means that the tent eats less today, so that some is left. */
     keepSome: { label: 'Kept some back for the morning', serious: true, stops: w => w.eaten ? 'It has all been shared out.' : good(w) > 1 ? null : 'There is nothing to keep.', apply: w => ({ ...w, eaten: true, hour: 'evening', laidUp: true, jar: [{ omers: weekday(w) === SIXTH ? w.heads : 1, from: w.day, state: 'good' }, ...w.jar.filter(p => p.state === 'foul')] }) },
     prepare: { label: 'Baked and boiled, and laid up the rest', stops: w => weekday(w) !== SIXTH ? 'That is for the sixth day.' : w.laidUp ? 'It is done.' : good(w) > w.heads ? null : 'There is not enough to lay up.', apply: w => ({ ...w, eaten: true, hour: 'evening', laidUp: true, jar: [{ omers: w.heads, from: w.day, state: 'good' }] }) },

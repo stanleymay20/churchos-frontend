@@ -36,12 +36,13 @@ ${places.map(p => `| ${p.period} | ${p.title} | ${p.passage} | ${p.state === 'op
 
 ## Pace
 
-Not known yet. Two experiences were built in one long day of work, on foundations built the same day. That is not a rate to plan from.
-The next two will be timed. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
+Not known yet. The first two were built in one long day, with their foundations. The third reused most of them, and its first version took under an hour. A first version is not a finished one,
+and a camp is the easiest thing to build after a camp. A city will be the real test. The next will be timed too. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
 
 | Experience | Started | Playable | New assets | Reused | Defects found | Waiting for people |
 |---|---|---|---|---|---|---|
 | The Tabernacle, Episode One | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
+| The Bread of the Morning, first version | 31 Dec 2026, 00:20 | 31 Dec 2026, about 01:00 | Tent, jar, field, 28 voice lines | People, land, sky, sound, voices, evidence cards, consequence rules (written the evening before) | 6 before first use, all fixed | The same |
 `;
 const file = path.join(root, 'docs/PRODUCTION_DASHBOARD.md');
 if (process.argv.includes('--check')) { if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) { console.error('The dashboard is out of date. Run: npm run status'); process.exit(1); } console.log('The dashboard matches the code'); } else { fs.writeFileSync(file, text); console.log('Written'); }

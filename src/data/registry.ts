@@ -18,6 +18,7 @@ export const periods: Period[] = [
     { id: 'joseph', title: 'Joseph in Egypt', passage: 'Genesis 41', state: 'planned', evidence: 'debated place', settle: 'Which period of Egypt to show' } ] },
   { id: 'exodus', name: 'Exodus and wilderness', books: 'Exodus to Deuteronomy', places: [
     { id: 'sea', title: 'The crossing of the sea', passage: 'Exodus 14', state: 'planned', evidence: 'debated place' },
+    { id: 'manna', title: 'The Bread of the Morning', passage: 'Exodus 16', state: 'open', route: '/episodes/manna', evidence: 'debated place', settle: 'First version, not yet reviewed by a theologian' },
     { id: 'enough', title: 'The Morning They Said Enough', passage: 'Exodus 35:20-36:7', state: 'open', route: '/episodes/enough', evidence: 'debated place', settle: 'Built and playable, not yet reviewed by a theologian' },
     { id: 'tabernacle', title: 'The Tabernacle at Sinai', passage: 'Exodus 25-40', state: 'open', route: '/holy-land/tabernacle', evidence: 'measured in the text' } ] },
   { id: 'land', name: 'The land and the judges', books: 'Joshua to Ruth', places: [

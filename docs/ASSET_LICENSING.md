@@ -9,6 +9,7 @@ Every shipped asset, where it came from, and the licence. Nothing was bought.
 | Guide's voice (`public/audio/guide`) | Kokoro-82M v1.0, preset `bm_george` | Apache-2.0 (model) | Computer-made. Not a clone of a named person |
 | Voices in Episode One (`public/audio/morning`): `bm_george`, `bf_emma`, `bm_lewis`, `bm_daniel` | Kokoro-82M v1.0 presets | Apache-2.0 (model) | Computer-made. 75 written lines |
 | Goats (`public/models/goat.glb.gz`) | Built by `tools/character/goat.py` | Own work | Bleat made in code |
+| Voices in the manna scene (`public/audio/manna`): `bf_alice`, `bm_fable`, `bf_lily` | Kokoro-82M v1.0 presets | Apache-2.0 (model) | Computer-made |
 | Footsteps, hammer, fire, wind, spindle, cloth | Made in code while the scene runs (`src/xr/sound.ts`) | Own work | No recordings |
 | Workshop, tools, thread, baskets, awning, plants (`src/story/workshop.ts`) | Built in code | Own work | |
 | Mouth timing (`src/data/*.cues.json`) | Rhubarb Lip Sync 1.14 | MIT (tool) | Output data only |

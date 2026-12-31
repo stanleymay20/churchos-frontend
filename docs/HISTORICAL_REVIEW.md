@@ -28,6 +28,13 @@ Written on 30 December 2026 by the developer (an AI model), from published paper
 | Goat hair tents | Goat hair textiles existed at Timna. The Bible names goat hair for the covering | Tent shape and strips are inference from later desert tents |
 | Cactus-like bushes | Cacti are American | **Corrected** to desert broom |
 
+## The manna scene
+
+- Set in the wilderness of Sin, before Sinai (Exodus 16:1). No great mountain and no tabernacle.
+- The people of the tent have the same faces and clothing patterns as the workshop, in other colours. The same doubts about clothing apply.
+- What manna was is debated. The scene shows what the text describes, and says that the comparison with insect sugar is disputed.
+- The cup holds a little over two litres, a common estimate for an omer. The jar, mats, beds and layout are ours.
+
 ## Still open, for a specialist
 
 1. **The metalworker's hammer has a handle.** We found no firm source for that in this period. It may need to be a stone held in the hand.

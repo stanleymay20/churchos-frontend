@@ -59,5 +59,14 @@ export const evidence: Evidence[] = [
   { id: 'hammer', name: 'Hammer', made: 'A bronze head on a wooden handle.', strength: 'weak', licence: OWN, review: 'not reviewed by a specialist', points: [
     { kind: 'scripture', text: 'Bezalel worked in gold, silver and bronze. No hammer is described.', references: ['Exodus 35:32'] },
     { kind: 'disputed', text: 'We have not confirmed that metalworkers of this period used a hammer with a handle. It may have been a stone held in the hand. A specialist should decide.' }] },
+  { id: 'manna', name: 'What lay on the ground', made: 'The text does not say what it was made of. The people asked the same.', strength: 'strong', licence: OWN, review: 'not reviewed by a specialist', points: [
+    { kind: 'scripture', text: 'Small and round, like frost on the ground. Like coriander seed, white, with a taste like wafers with honey.', references: ['Exodus 16:14', 'Exodus 16:31'] },
+    { kind: 'scripture', text: 'Moses called it the bread that Yahweh had given them to eat.', references: ['Exodus 16:15'] },
+    { kind: 'disputed', text: 'Some scholars have compared it with sweet drops left by insects on tamarisk bushes in Sinai. Others answer that such drops do not fit the account: the season, the amount, the sixth day.' },
+    { kind: 'artistic', text: 'Its exact size, and how thickly it lies.' }] },
+  { id: 'omer', name: 'The omer', made: 'A measure for dry things. Ours is a clay cup.', strength: 'moderate', licence: OWN, review: 'not reviewed by a specialist', points: [
+    { kind: 'scripture', text: 'One for each person. It is one tenth of an ephah.', references: ['Exodus 16:16', 'Exodus 16:36'] },
+    { kind: 'inference', text: 'Often reckoned at about two litres. Estimates differ.' },
+    { kind: 'artistic', text: 'The shape of our cup, which holds a little over two litres, and the four bowls.' }] },
 ];
 export const forThing = (id: string | undefined): Evidence | null => evidence.find(e => e.id === id) || null;

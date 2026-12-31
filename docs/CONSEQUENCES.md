@@ -30,6 +30,8 @@ The rules are fixed. No AI decides a consequence.
 
 ## Exodus 16, checked against the text
 
+Playable at `/episodes/manna`, and in words at `/episodes/manna/read`. The spoiled jar is found by opening it. No message announces it. The sun never rises on its own: the visitor chooses to wait.
+
 | Moment | What follows | Basis |
 |---|---|---|
 | Gather much, or little | It measures an omer each (16:17-18) | Direct |

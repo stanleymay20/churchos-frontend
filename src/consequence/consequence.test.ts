@@ -5,11 +5,12 @@ import { BASIS, begin, choose, debrief, resume, Run, save } from './engine';
 import { fresh, note, offer } from '../story/story';
 const go = (...names: string[]): Run<Camp> => names.reduce((r, n) => { const next = choose(manna, r, n, true); expect([n, next.refused]).toEqual([n, null]); return next; }, begin(manna));
 const saw = (r: Run<Camp>, rule: string) => r.outcomes.some(o => o.rule === rule), day = ['gatherMuch', 'measure', 'eat', 'sleep'];
-const toSixth = [...day, ...day];
+const toSixth = [...day];
 
 test('an ordinary day: gathered, measured, eaten, and more the next morning', () => { const r = go(...day); expect(r.world.jar).toEqual([]); expect(saw(r, 'foul')).toBe(false); expect(saw(r, 'again')).toBe(true); });
 test('much or little, it measures the same (16:18)', () => expect(go('gatherMuch', 'measure').world.jar).toEqual(go('gatherLittle', 'measure').world.jar));
 test('kept overnight on an ordinary day, it is foul in the morning, and the bread still comes (16:20-21)', () => { const r = go('gatherMuch', 'measure', 'keepSome', 'sleep'); expect(r.world.jar[0].state).toBe('foul'); expect(saw(r, 'foul') && saw(r, 'again')).toBe(true); expect(go('gatherMuch', 'measure', 'keepSome', 'sleep', 'clean', 'gatherLittle', 'measure', 'eat').world.eaten).toBe(true); });
+test('whoever stays in bed is fed by the others, and their bread for the Sabbath keeps too', () => { const r = go(...toSixth, 'wait', 'share', 'sleep'); expect(saw(r, 'melted') && saw(r, 'sound')).toBe(true); });
 test('nothing happens before the morning', () => { const r = go('gatherMuch', 'measure', 'keepSome'); expect(r.world.jar[0].state).toBe('good'); expect(saw(r, 'foul')).toBe(false); });
 test('the sixth day: twice as much, laid up, and sound on the Sabbath (16:22-24)', () => { const r = go(...toSixth, 'gatherMuch', 'measure', 'prepare', 'sleep'); expect(weekday(r.world)).toBe(7); expect(saw(r, 'twice') && saw(r, 'sound')).toBe(true); expect(saw(r, 'foul')).toBe(false); expect(r.world.jar[0]).toMatchObject({ omers: 4, state: 'good' }); expect(choose(manna, r, 'eat').world.jar).toEqual([]); });
 test('kept back on the sixth day by either wording, it stays sound', () => expect(saw(go(...toSixth, 'gatherLittle', 'measure', 'keepSome', 'sleep'), 'sound')).toBe(true));

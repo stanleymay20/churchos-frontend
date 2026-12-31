@@ -42,7 +42,7 @@ Counts, not percentages, because nobody could check a percentage.
 |---|---|---|
 | Historical recovery | Every repository, Drive and Gmail searched; 6 concepts traced | 2025 ChatGPT chats; 10 names still unverified |
 | Engineering | Front and back end build, run and pass tests | Backend deployed |
-| Biblical education | 1 episode, 1 lesson and 5 studies at 4 levels | Review by a theologian |
+| Biblical education | 2 episodes, 1 lesson and 5 studies at 4 levels | Review by a theologian |
 | Historical evidence | 8 objects with sources, shown in the scene; developer review written | Review by an archaeologist; the tabernacle's furnishings |
 | Spiritual formation | Memory, meditation prompts, practice steps | Saved reflection, pathways, any trial with people |
 | Interface | One design in scene, lesson, phone and projector | Testing with users |

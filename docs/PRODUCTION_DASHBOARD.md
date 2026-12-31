@@ -4,8 +4,8 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 | Experiences | |
 |---|---|
-| Registered | 22, in 9 periods |
-| Playable on staging | 2 |
+| Registered | 23, in 9 periods |
+| Playable on staging | 3 |
 | Next | 1 |
 | Planned | 19 |
 | Reviewed by a theologian or historian | 0 |
@@ -14,13 +14,13 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 | Built | |
 |---|---|
-| Unit tests | 67 |
-| Browser tests | 26 |
-| Bible verses held | 356 (World English Bible) |
+| Unit tests | 70 |
+| Browser tests | 31 |
+| Bible verses held | 357 (World English Bible) |
 | Spoken lines in Episode One | 82 |
 | Story events | 5 |
-| Objects with evidence | 8 |
-| Recorded instructions | 4: 1 playable, 3 with tested rules and no scene yet |
+| Objects with evidence | 10 |
+| Recorded instructions | 4: 4 playable, 0 with tested rules and no scene yet |
 
 | Period | Experience | Passage | State | Settle first |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 | The patriarchs | Abraham at Mamre | Genesis 18:1-15 | planned |  |
 | The patriarchs | Joseph in Egypt | Genesis 41 | planned | Which period of Egypt to show |
 | Exodus and wilderness | The crossing of the sea | Exodus 14 | planned |  |
+| Exodus and wilderness | The Bread of the Morning | Exodus 16 | **playable** | First version, not yet reviewed by a theologian |
 | Exodus and wilderness | The Morning They Said Enough | Exodus 35:20-36:7 | **playable** | Built and playable, not yet reviewed by a theologian |
 | Exodus and wilderness | The Tabernacle at Sinai | Exodus 25-40 | **playable** |  |
 | The land and the judges | Jericho | Joshua 6 | planned | Dating of the walls is debated |
@@ -49,9 +50,10 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 ## Pace
 
-Not known yet. Two experiences were built in one long day of work, on foundations built the same day. That is not a rate to plan from.
-The next two will be timed. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
+Not known yet. The first two were built in one long day, with their foundations. The third reused most of them, and its first version took under an hour. A first version is not a finished one,
+and a camp is the easiest thing to build after a camp. A city will be the real test. The next will be timed too. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
 
 | Experience | Started | Playable | New assets | Reused | Defects found | Waiting for people |
 |---|---|---|---|---|---|---|
 | The Tabernacle, Episode One | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
+| The Bread of the Morning, first version | 31 Dec 2026, 00:20 | 31 Dec 2026, about 01:00 | Tent, jar, field, 28 voice lines | People, land, sky, sound, voices, evidence cards, consequence rules (written the evening before) | 6 before first use, all fixed | The same |
