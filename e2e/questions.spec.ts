@@ -1,0 +1,52 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test('compare opponents, ask why, check the text and return without changing the episode', async ({page}) => {
+  await page.addInitScript(() => {
+    let game: any;
+    Object.defineProperty(window, '__manna', { configurable: true, get: () => game, set: v => { game = v; game?.manual(true); } });
+  });
+  const button = (name: string) => page.getByRole('button', {name, exact:true});
+  const requests: string[] = [];
+  page.on('request', r => requests.push(r.url() + (r.postData() || '')));
+  await page.goto('/episodes/manna');
+  await button('Enter without sound').tap({timeout:180000});
+  await button('Ask a character').tap();
+  const dialog = page.getByRole('dialog',{name: 'Ask a character'});
+  const ask = async (q: string) => {
+    await dialog.getByRole('textbox').fill(q);
+    await dialog.getByRole('textbox').press('Enter');
+  };
+  await dialog.getByRole('combobox').selectOption('pharaoh');
+  await ask('Why did you refuse to let them go?');
+  await expect(dialog.getByText(/I refuse to let Israel go/)).toBeVisible();
+  await button('Ask Moses').tap();
+  await expect(dialog.getByText(/Aaron and I/)).toBeVisible();
+  await ask('Why?');
+  await expect(dialog.getByText(/suffering and cries/)).toBeVisible();
+  await dialog.getByText('Read Exodus 3:7-10').tap();
+  await expect(dialog.getByText(/heard their cry/)).toBeVisible();
+  await dialog.getByRole('combobox').selectOption('gran');
+  await ask('Why did the manna spoil?');
+  await expect(dialog.getByText(/ordinary night/)).toBeVisible();
+  await ask('Why did I fail my test 8462?');
+  await expect(dialog.getByText('Beyond this scene')).toBeVisible();
+  expect(requests.some(r => r.includes('reading-web-1.json'))).toBe(false);
+  await ask('John 3:16');
+  await expect(dialog.getByText(/God so loved the world/)).toBeVisible();
+  await ask('Revelation 21:3');
+  await expect(dialog.getByText(/loud voice/)).toBeVisible();
+  await ask('Genesis 1:1');
+  await expect(dialog.getByText(/God created/)).toBeVisible();
+  expect(requests.filter(r => r.includes('reading-web-1.json'))).toHaveLength(1);
+  expect(requests.some(r => r.includes('8462') || r.includes('refuse') || r.includes('Genesis'))).toBe(false);
+  await button('End talk').tap();
+  await expect(dialog).toHaveCount(0);
+  await button('Ask a character').tap();
+  await expect(dialog.getByText(/God created/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const state = await page.evaluate(() => (window as any).__manna.state());
+  expect(state.actions).toEqual([]);
+  expect(state.paused).toBe(false);
+});

@@ -1,107 +1,21 @@
-import React, { useState } from 'react';
-import { Globe, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import React from 'react';
+import { Link } from 'react-router';
 
-const HolyLandScene: React.FC = () => {
-  const [currentScene, setCurrentScene] = useState('road-to-emmaus');
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-
-  const scenes = [
-    {
-      id: 'road-to-emmaus',
-      name: 'Road to Emmaus',
-      description: 'Walk with Jesus on the road to Emmaus',
-      image: '🏔️',
-      triggers: ['narration', 'prophecy', 'verses']
-    },
-    {
-      id: 'garden-of-gethsemane',
-      name: 'Garden of Gethsemane',
-      description: 'Experience Jesus\' prayer in the garden',
-      image: '🌳',
-      triggers: ['prayer', 'reflection', 'verses']
-    },
-    {
-      id: 'mount-sinai',
-      name: 'Mount Sinai',
-      description: 'Stand where Moses received the Law',
-      image: '⛰️',
-      triggers: ['revelation', 'prophecy', 'verses']
-    }
-  ];
-
-  return (
-    <div className="min-h-screen p-6 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center space-x-3 mb-8">
-          <Globe className="h-8 w-8 text-scroll-400 scroll-glow" />
-          <h1 className="text-4xl font-scroll font-bold text-white">Holy Land Scene</h1>
-        </div>
-        
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <div className="scroll-card">
-              <h3 className="text-xl font-scroll text-white mb-4">3D Bible Environment</h3>
-              <div className="bg-black rounded-lg h-96 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="text-6xl mb-4">
-                    {scenes.find(s => s.id === currentScene)?.image}
-                  </div>
-                  <p className="text-scroll-200">3D Scene Loading...</p>
-                  <p className="text-scroll-400 text-sm mt-2">React Three Fiber + WebXR</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div className="space-y-6">
-            <div className="scroll-card">
-              <h3 className="text-lg font-scroll text-white mb-4">Scene Selection</h3>
-              <div className="space-y-3">
-                {scenes.map((scene) => (
-                  <button
-                    key={scene.id}
-                    onClick={() => setCurrentScene(scene.id)}
-                    className={`w-full p-4 rounded-lg border transition-all duration-300 ${
-                      currentScene === scene.id
-                        ? 'border-scroll-500 bg-scroll-800/50 text-scroll-200'
-                        : 'border-scroll-600/30 bg-scroll-800/20 text-scroll-300 hover:border-scroll-500 hover:bg-scroll-800/30'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <span className="text-2xl">{scene.image}</span>
-                      <div className="text-left">
-                        <h4 className="font-medium">{scene.name}</h4>
-                        <p className="text-xs opacity-75">{scene.description}</p>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            
-            <div className="scroll-card">
-              <h3 className="text-lg font-scroll text-white mb-4">Controls</h3>
-              <div className="flex space-x-2">
-                <button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className="p-3 rounded-lg bg-scroll-500 hover:bg-scroll-600 text-white transition-colors"
-                >
-                  {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-                </button>
-                <button
-                  onClick={() => setIsMuted(!isMuted)}
-                  className="p-3 rounded-lg bg-scroll-500/20 text-scroll-300 hover:bg-scroll-600/20 transition-colors"
-                >
-                  {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default HolyLandScene; 
+/** The three scenes named in the original ChurchOS. Mount Sinai is the first one built. */
+const PLANNED = [
+  { name: 'Road to Emmaus', passage: 'Luke 24:13-35' },
+  { name: 'Garden of Gethsemane', passage: 'Matthew 26:36-46' },
+];
+const HolyLandScene: React.FC = () => (
+  <div className="page">
+    <h1 className="text-3xl">Holy Land</h1>
+    <Link to="/holy-land/tabernacle" className="card mt-6 block overflow-hidden p-0 transition-colors hover:border-scroll-400">
+      <img src="/tabernacle.jpg" width="960" height="600" alt="" className="h-64 w-full object-cover" />
+      <span className="block p-5"><span className="block font-scroll text-xl">Mount Sinai: the Tabernacle</span>
+        <span className="mt-1 block text-linen/80">Exodus 25-40. Seven stops, in your browser, a headset or on your table.</span></span>
+    </Link>
+    <h2 className="mb-2 mt-8 text-xl">Planned scenes</h2>
+    <ul className="divide-y divide-linen/10">{PLANNED.map(s => <li key={s.name} className="flex justify-between gap-4 py-3"><span>{s.name}</span><span className="text-linen/70">{s.passage}</span></li>)}</ul>
+  </div>
+);
+export default HolyLandScene;
