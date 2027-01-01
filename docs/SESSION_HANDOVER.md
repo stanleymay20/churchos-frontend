@@ -1,5 +1,15 @@
 # Handover
 
+**1 January 2027 · Start with Genesis 1**
+
+Stanley set the production order from Genesis 1:1 through Revelation 22:21. Continue the draft on `codex/iphone-sound-control`, PR 6. The featured scene list is a small subset of the full chapter register. Genesis 1 is the active chapter and Genesis 2 is next. Earlier references to Solomon’s temple as next are superseded.
+
+Open `/bible/genesis/1/1?mode=watch`. Press Play for synthetic narration, Silent for timed captions, or Explore for camera control. Test the final link to Genesis 2. At 1:3 try the passage guide question about light before the sun. At 1:27 try the family discussion. See [Chapter coverage](CHAPTER_COVERAGE.md). The landscape and people are stylised. Device checks, editorial review and the full cinematic adaptation remain open.
+
+**1 January 2027 · Every activity across Genesis to Revelation**
+
+The owner extended every UX requirement to every chapter and verse. Continue on `codex/iphone-sound-control` (PR 6) for the staging changes in this section. See [Chapter coverage](CHAPTER_COVERAGE.md) for all nine activities, their limits and verse-level acceptance criteria. The shared 3D reader has an original terrace, manual exploration, timed playback, device voice and optional headset reading. The four-level passage activities, private responses and contextual lookup use the same selected text throughout. This does not complete the authored film, historical reconstruction, character dialogue, choices or historical and teaching review for each passage. Test with `e2e/ux.spec.ts`. Check the current commit’s CI and preview. Physical device verification is still open.
+
 **1 January 2027 · Bible reader, chapter presentation and Exodus 16**
 
 The requested scope now includes every chapter and verse. Continue on the current phone preview branch. Read [Chapter coverage](CHAPTER_COVERAGE.md) first. The reader covers all 66 books of the pinned WEB edition with explicit notes where numbering or manuscripts differ. Use `/chapters/coverage.json` to distinguish text availability from future production. Start at `/learn/manna` for the first four-level family study. Pause the film, visit the camp, then return to the same point. Only the Exodus 16 short film is available. The scene and film still need physical-device review. No theology, history or release approval has been inferred.

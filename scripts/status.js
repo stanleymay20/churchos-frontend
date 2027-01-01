@@ -13,7 +13,9 @@ const text = `# Production dashboard
 
 Made by \`npm run status\`. Do not edit. Counts come from the code. **Playable does not mean reviewed, approved or released.**
 
-| Experiences | |
+**Production order** follows all ${sizes.length.toLocaleString("en-US")} chapters from Genesis 1:1 to Revelation 22:21. Genesis 1 is the active draft. The seventh day opens Genesis 2. The table counts featured places separately from chapters.
+
+| Featured experiences | |
 |---|---|
 | Registered | ${places.length}, in ${periods.length} periods |
 | Playable on staging | ${n('open')} |
@@ -25,14 +27,17 @@ Made by \`npm run status\`. Do not edit. Counts come from the code. **Playable d
 
 | Built | |
 |---|---|
+| Genesis 1 narration cues | ${JSON.parse(read('src/creation/cues.json')).starts.length} |
 | Books in the reader | ${books.length} |
 | Chapters with reading, local voice support and presentation | ${sizes.length} |
+| Chapters with shared 3D reading, exploration, passage questions, study and application | ${sizes.length} |
+| Books with a discussion question | ${Object.keys(load("src/bible/encounter.ts").questions).length} |
 | Main-text verses | ${sizes.reduce((a,b)=>a+b,0)-notes-1} |
 | Publisher variants | ${notes} plus the alternate numbering of Romans 16:25–27 |
 | Unit tests | ${count('src', '.test.ts') + count('src', '.test.tsx')} |
 | Browser tests | ${count('e2e', '.spec.ts')} |
 | Checked lesson verses | ${Object.keys(JSON.parse(read('src/data/scripture.web.json')).verses).length} (World English Bible) |
-| Spoken lines in Episode One | ${JSON.parse(read('src/data/story.morning.json')).length} |
+| Spoken lines in the workshop | ${JSON.parse(read('src/data/story.morning.json')).length} |
 | Story events | ${sinai.length} |
 | Objects with evidence | ${evidence.length} |
 | Recorded instructions | ${commands.length}: ${commands.filter(c => c.simulation === 'playable').length} playable, ${commands.filter(c => c.simulation === 'rules tested').length} with tested rules and no scene yet |
@@ -43,12 +48,12 @@ ${places.map(p => `| ${p.period} | ${p.title} | ${p.passage} | ${p.state === 'op
 
 ## Pace
 
-Not known yet. The first two were built in one long day, with their foundations. The third reused most of them, and its first version took under an hour. A first version is not a finished one,
-and a camp is the easiest thing to build after a camp. A city will be the real test. The next will be timed too. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
+There is no verified completion forecast for 1,189 authored chapters. Track production and review separately from access to the text.
 
 | Experience | Started | Playable | New assets | Reused | Defects found | Waiting for people |
 |---|---|---|---|---|---|---|
-| The Tabernacle, Episode One | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
+| In the beginning, draft | 1 Jan 2027 | 1 Jan 2027 | Coast, sky, plants, people, animals and narration | Chapter controls | See chapter coverage | Review, phone, headset |
+| The Tabernacle, prototype | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
 | The Bread of the Morning, first version | 31 Dec 2026, 00:20 | 31 Dec 2026, about 01:00 | Tent, jar, field, 28 voice lines | People, land, sky, sound, voices, evidence cards, consequence rules (written the evening before) | 6 before first use, all fixed | The same |
 `;
 const file = path.join(root, 'docs/PRODUCTION_DASHBOARD.md');

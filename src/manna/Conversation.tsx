@@ -1,4 +1,6 @@
+import { beat, creationAnswer } from '../creation/chapter';
 import { Link } from 'react-router';
+import { contextAnswer, questions, Selection } from '../bible/encounter';
 import { resolve } from '../bible/catalog';
 import { Portrait, Performance } from './Portrait';
 import { isWitness, moment, otherMoment, witnessNames, Witness } from './witnesses';
@@ -10,8 +12,8 @@ import { Scripture } from '../components/Scripture';
 import { Answer, answer, inEgypt, prompts, Speaker, speakers } from './questions';
 import { getIndex, isReference, lookup, Reading } from './reader';
 
-type Props = { initial: Speaker; day: number; sound: boolean; close(): void };
-export function Conversation({ initial, day, sound, close }: Props) {
+type Props = { passage?: Selection; initial: Speaker; day: number; sound: boolean; close(): void };
+export function Conversation({ passage, initial, day, sound, close }: Props) {
   const box = useRef<HTMLDialogElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const speech = useRef<SpeechSynthesisUtterance>(), turn = useRef(0);
@@ -85,6 +87,23 @@ export function Conversation({ initial, day, sound, close }: Props) {
     const aloud = mic.stage === 'review' && speakReply && raw === query;
     if (!q) return;
     if (isReference(q)) { void search(q, aloud); return; }
+    if (passage) {
+      const meaning = /^(?:what does (?:this|it|this verse) mean|explain this(?: verse)?)\??$/i.test(q);
+      const guideAnswer=creation && creationAnswer(q,passage.n);
+      if(guideAnswer) {
+        const rows=guideAnswer.numbers.map(i=>({reference:passage.entries[i-1].ref,text:passage.entries[i-1].text}));
+        reset();remember(q);display(rows);explain('Genesis study guide · '+guideAnswer.message);
+        if(aloud) listen('Study guide. '+guideAnswer.message);
+        return;
+      }
+      const local = contextAnswer(passage,meaning?'Show context':q);
+      if (local) {
+        const guide = local.length ? (meaning ? 'Consider the surrounding words. '+questions[passage.book.id] : 'Passage guide · '+passage.book.title+' '+passage.c) : 'No result in this chapter. Try “Show context” or a shorter search.';
+        reset(); remember(q); display(local); explain(guide);
+        if(aloud) listen([guide,...local.map(r=>r.reference+'. '+r.text)].join(' '));
+        return;
+      }
+    }
     const result = answer(who, q, day, response?.topic);
     reset(); show(result); remember(q);
     if (aloud) listen(result.line || studyAudio(result), !!result.line);
@@ -97,6 +116,7 @@ export function Conversation({ initial, day, sound, close }: Props) {
       ask(response.title, who);
     } else reset();
   }
+  const creation=passage?.book.id==='GEN' && passage.c===1?beat(passage.n):undefined;
   const checking = mic.stage === 'confirm' || mic.active;
   const spoken = response ? response.line || studyAudio(response) : readings.map(r => r.reference + '. ' + r.text).join(' ');
   return <dialog ref={box} onCancel={event => { event.preventDefault(); close(); }}
@@ -137,7 +157,16 @@ export function Conversation({ initial, day, sound, close }: Props) {
           </div>
         </>}
       </div> : <div ref={panel} className="min-h-0 overflow-y-auto overscroll-contain pb-2">
-        {!last && <p className="mb-3 text-linen/85">Speak or type a question. Try forgiveness, worry, unanswered prayer or a passage like John 3:16. The study guide handles questions beyond the scene.</p>}
+        {passage && !last && <section className="mb-3">
+          <h3 className="text-scroll-300">{passage.entries[passage.n-1].ref} · Passage guide</h3>
+          <div className="my-2 flex flex-wrap gap-1">
+            {creation && <button className="btn-quiet px-2 text-sm" onClick={()=>ask(creation.prompt)}>{creation.prompt}</button>}
+            {['Read this verse','Show context',...(passage.n>1?['What came before?']:[]),...(passage.n<passage.entries.length?['What comes next?']:[])].map(q=>
+              <button key={q} className="btn-quiet px-2 text-sm" onClick={()=>ask(q)}>{q}</button>)}
+          </div>
+          <p>Speak or type “Find” and a word to search this chapter. Characters answer scripted questions from their own stories.</p>
+        </section>}
+        {!passage && !last && <p className="mb-3 text-linen/85">Speak or type a question. Try forgiveness, worry, unanswered prayer or a passage like John 3:16. The study guide handles questions beyond the scene.</p>}
         {alternate && <button className="btn-quiet mb-2" onClick={() => switchTo(alternate)}>Meet {alternate.startsWith('peter') ? 'Peter' : 'Saul'} {alternate === 'peter' || alternate === 'saulLater' ? 'later' : 'earlier'}</button>}
         <div aria-live="polite">
           {last && <p className="mb-2 break-words text-sm text-linen/75">You · {last}</p>}

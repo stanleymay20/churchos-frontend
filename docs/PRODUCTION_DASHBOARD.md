@@ -2,10 +2,12 @@
 
 Made by `npm run status`. Do not edit. Counts come from the code. **Playable does not mean reviewed, approved or released.**
 
-| Experiences | |
+**Production order** follows all 1,189 chapters from Genesis 1:1 to Revelation 22:21. Genesis 1 is the active draft. The seventh day opens Genesis 2. The table counts featured places separately from chapters.
+
+| Featured experiences | |
 |---|---|
-| Registered | 23, in 9 periods |
-| Playable on staging | 3 |
+| Registered | 24, in 9 periods |
+| Playable on staging | 4 |
 | Next | 1 |
 | Planned | 19 |
 | Reviewed by a theologian or historian | 0 |
@@ -14,22 +16,26 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 | Built | |
 |---|---|
+| Genesis 1 narration cues | 31 |
 | Books in the reader | 66 |
 | Chapters with reading, local voice support and presentation | 1189 |
+| Chapters with shared 3D reading, exploration, passage questions, study and application | 1189 |
+| Books with a discussion question | 66 |
 | Main-text verses | 31098 |
 | Publisher variants | 4 plus the alternate numbering of Romans 16:25–27 |
-| Unit tests | 91 |
-| Browser tests | 44 |
+| Unit tests | 96 |
+| Browser tests | 54 |
 | Checked lesson verses | 614 (World English Bible) |
-| Spoken lines in Episode One | 83 |
+| Spoken lines in the workshop | 83 |
 | Story events | 5 |
 | Objects with evidence | 10 |
 | Recorded instructions | 4: 4 playable, 0 with tested rules and no scene yet |
 
 | Period | Experience | Passage | State | Settle first |
 |---|---|---|---|---|
-| Beginnings | Creation (Genesis LIVE) | Genesis 1:1-2:3 | planned | How to picture creation without teaching one view of its days as the only Christian view |
-| Beginnings | Eden | Genesis 2:4-3:24 | planned | Modest, reverent portrayal |
+| Beginnings | In the beginning | Genesis 1:1–31 | **playable** | Artistic 3D reading, pending review |
+| Beginnings | The seventh day and Eden | Genesis 2:1–25 | next | Modest, reverent portrayal |
+| Beginnings | The garden and the choice | Genesis 3:1–24 | planned |  |
 | Beginnings | Noah and the ark | Genesis 6:9-9:17 | planned | The ark has measurements (Genesis 6:15); its shape does not |
 | The patriarchs | Abraham at Mamre | Genesis 18:1-15 | planned |  |
 | The patriarchs | Joseph in Egypt | Genesis 41 | planned | Which period of Egypt to show |
@@ -39,7 +45,7 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 | Exodus and wilderness | The Tabernacle at Sinai | Exodus 25-40 | **playable** |  |
 | The land and the judges | Jericho | Joshua 6 | planned | Dating of the walls is debated |
 | The land and the judges | Ruth at the threshing floor | Ruth 2-4 | planned |  |
-| Kings and prophets | Solomon’s temple | 1 Kings 6-8 | next | Builds on the tabernacle, and has its own measurements |
+| Kings and prophets | Solomon’s temple | 1 Kings 6-8 | planned | Builds on the tabernacle, and has its own measurements |
 | Kings and prophets | Elijah on Carmel | 1 Kings 18 | planned |  |
 | Exile and return | Daniel in Babylon | Daniel 1-6 | planned |  |
 | Exile and return | Nehemiah’s walls | Nehemiah 2-6 | planned |  |
@@ -54,10 +60,10 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 ## Pace
 
-Not known yet. The first two were built in one long day, with their foundations. The third reused most of them, and its first version took under an hour. A first version is not a finished one,
-and a camp is the easiest thing to build after a camp. A city will be the real test. The next will be timed too. Until then there is no forecast, only targets: 31 December 2027 needs about two a month from February to November.
+There is no verified completion forecast for 1,189 authored chapters. Track production and review separately from access to the text.
 
 | Experience | Started | Playable | New assets | Reused | Defects found | Waiting for people |
 |---|---|---|---|---|---|---|
-| The Tabernacle, Episode One | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
+| In the beginning, draft | 1 Jan 2027 | 1 Jan 2027 | Coast, sky, plants, people, animals and narration | Chapter controls | See chapter coverage | Review, phone, headset |
+| The Tabernacle, prototype | 30 Dec 2026 | 30 Dec 2026 | Most | Little | Listed in the handover | Theologian, historian, phone, headset |
 | The Bread of the Morning, first version | 31 Dec 2026, 00:20 | 31 Dec 2026, about 01:00 | Tent, jar, field, 28 voice lines | People, land, sky, sound, voices, evidence cards, consequence rules (written the evening before) | 6 before first use, all fixed | The same |

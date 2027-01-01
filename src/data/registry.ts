@@ -10,8 +10,9 @@ export interface Place {
 export interface Period { id: string; name: string; books: string; places: Place[] }
 export const periods: Period[] = [
   { id: 'beginnings', name: 'Beginnings', books: 'Genesis 1-11', places: [
-    { id: 'creation', title: 'Creation (Genesis LIVE)', passage: 'Genesis 1:1-2:3', state: 'planned', evidence: 'not a place we can locate', settle: 'How to picture creation without teaching one view of its days as the only Christian view' },
-    { id: 'eden', title: 'Eden', passage: 'Genesis 2:4-3:24', state: 'planned', evidence: 'not a place we can locate', settle: 'Modest, reverent portrayal' },
+    { id: 'creation', title: 'In the beginning', passage: 'Genesis 1:1–31', state: 'open', route: '/bible/genesis/1/1?mode=watch', evidence: 'not a place we can locate', settle: 'Artistic 3D reading, pending review' },
+    { id: 'eden', title: 'The seventh day and Eden', passage: 'Genesis 2:1–25', state: 'next', evidence: 'not a place we can locate', settle: 'Modest, reverent portrayal' },
+    { id: 'fall', title: 'The garden and the choice', passage: 'Genesis 3:1–24', state: 'planned', evidence: 'not a place we can locate' },
     { id: 'flood', title: 'Noah and the ark', passage: 'Genesis 6:9-9:17', state: 'planned', evidence: 'measured in the text', settle: 'The ark has measurements (Genesis 6:15); its shape does not' } ] },
   { id: 'patriarchs', name: 'The patriarchs', books: 'Genesis 12-50', places: [
     { id: 'abraham', title: 'Abraham at Mamre', passage: 'Genesis 18:1-15', state: 'planned', evidence: 'known place' },
@@ -25,7 +26,7 @@ export const periods: Period[] = [
     { id: 'jericho', title: 'Jericho', passage: 'Joshua 6', state: 'planned', evidence: 'known place', settle: 'Dating of the walls is debated' },
     { id: 'ruth', title: 'Ruth at the threshing floor', passage: 'Ruth 2-4', state: 'planned', evidence: 'known place' } ] },
   { id: 'kings', name: 'Kings and prophets', books: '1 Samuel to Malachi', places: [
-    { id: 'temple', title: 'Solomon’s temple', passage: '1 Kings 6-8', state: 'next', evidence: 'measured in the text', settle: 'Builds on the tabernacle, and has its own measurements' },
+    { id: 'temple', title: 'Solomon’s temple', passage: '1 Kings 6-8', state: 'planned', evidence: 'measured in the text', settle: 'Builds on the tabernacle, and has its own measurements' },
     { id: 'carmel', title: 'Elijah on Carmel', passage: '1 Kings 18', state: 'planned', evidence: 'known place' } ] },
   { id: 'exile', name: 'Exile and return', books: 'Ezra to Esther, Daniel', places: [
     { id: 'babylon', title: 'Daniel in Babylon', passage: 'Daniel 1-6', state: 'planned', evidence: 'known place' },

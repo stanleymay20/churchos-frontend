@@ -8,6 +8,8 @@ const STATE = { open: 'Open now', next: 'Next', planned: 'Planned' };
 /** One road through Scripture. The path itself is the navigation. */
 const BiblePath: React.FC = () => (
   <div className="page"><h1 className="text-3xl">Genesis to Revelation</h1>
+    <p className="my-3 max-w-prose text-linen/85">Begin with Creation, then follow the chapters in order. You can also open a passage directly.</p>
+    <Link className="btn" to="/bible/genesis/1/1?mode=watch">Start with Genesis 1</Link>
     <Library/>
     <section className="my-6 max-w-3xl rounded-xl border-l-2 border-scroll-400 bg-scroll-400/5 p-4">
       <p className="text-sm text-scroll-300">Exodus 16 · Family experience</p>
@@ -15,8 +17,8 @@ const BiblePath: React.FC = () => (
       <p>What would you do with one meal left before payday and a neighbour who needs help?</p>
       <Link to="/learn/manna" className="btn mt-3">Start the experience</Link>
     </section>
-    <h2 className="mt-8 text-2xl">Walk through Scripture</h2>
-    <p className="mt-1 text-linen/80">Three 3D experiences are open. Exodus 16 also has a short film. Other scenes are planned.</p>
+    <h2 className="mt-8 text-2xl">Featured places and stories</h2>
+    <p className="mt-1 text-linen/80">Creation and three Exodus experiences are open. Exodus 16 also has a short film. Other scenes are planned.</p>
     <ol className="relative mt-8 border-l-2 border-scroll-400/50 pl-6">
       {periods.map(p => <li key={p.id} className="mb-10"><span aria-hidden className={`absolute -left-[9px] mt-2 h-4 w-4 rounded-full border-2 border-scroll-400 ${p.places.some(x => x.state === 'open') ? 'bg-scroll-400' : 'bg-ink'}`} />
         <h2 className="text-2xl">{p.name}</h2><p className="text-sm text-linen/80">{p.books}</p>

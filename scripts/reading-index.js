@@ -35,16 +35,28 @@ for (const {title,id,counts} of books) {
       verses.push(text);
     }
     const slug = title.toLowerCase().replace(/ /g,'-');
-    register.push({book:title,chapter:c,route:'/bible/'+slug+'/'+c,first:1,last:length,
+    const opening=id==='GEN' && c===1;
+    register.push({sequence:register.length+1,adaptation:opening?'creation-draft':id==='GEN' && c===2?'next':id==='EXO' && c===16?'prototype':'pending',
+      book:title,chapter:c,route:'/bible/'+slug+'/'+c,first:1,last:length,
       mainText:verses.filter(Boolean).length,notes:verses.flatMap((v,i)=>v?[]:[i+1]),
+      sharedModes:['read','listen','memory','present','watch','explore','ask','study','apply'],
+      lastAddress:id==='ROM' && c===16?27:length,
       film:id==='EXO' && c===16, study:id==='EXO' && c===16,
-      relatedScenes:id!=='EXO'?[]:c===16?['manna']:c>=25 && c<=40?['tabernacle',...([35,36].includes(c)?['enough']:[])]:[]});
+      relatedScenes:opening?['creation']:id!=='EXO'?[]:c===16?['manna']:c>=25 && c<=40?['tabernacle',...([35,36].includes(c)?['enough']:[])]:[]});
     return {heading:titles[c] || {}, verses};
   });
   fs.writeFileSync(path.join(folder,id+'.json'),JSON.stringify({title,chapters}));
 }
 if (Object.keys(index).length!==66 || register.length!==1189 || textCount!==31098 || headings!==138 || missing.length!==5)
   throw Error('Edition boundaries changed. Review source and footnotes before publishing.');
+const cues=require('../src/creation/cues.json');
+const digest=bytes=>require('crypto').createHash('sha256').update(bytes).digest('hex');
+const openingText=Array.from({length:31},(_,i)=>index.Genesis['1:'+(i+1)]).join('\n');
+if(cues.starts.length!==31 || cues.starts[0]!==0 || cues.starts.some((s,i)=>s>=(cues.starts[i+1]??cues.duration)) ||
+  digest(openingText)!==cues.source || digest(fs.readFileSync(path.join(__dirname,'../public/audio/creation-web.mp3')))!==cues.audio)
+  throw Error('Genesis 1 audio, cues or edition mismatch. Rebuild and review the recording.');
+if(register[0].route!=='/bible/genesis/1' || register[1188].route!=='/bible/revelation/22' || register[1188].last!==21)
+  throw Error('Review chapter order and boundaries');
 const {verses} = require('../src/data/scripture.web.json');
 for (const [ref,text] of Object.entries(verses)) {
   const at = ref.lastIndexOf(' ');

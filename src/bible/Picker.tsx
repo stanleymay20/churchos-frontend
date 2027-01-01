@@ -31,6 +31,7 @@ export function Library() {
     <h2 className="flex items-center gap-2 text-2xl"><BookOpen size={23} className="text-scroll-300" aria-hidden/> Read the Bible</h2>
     <p className="mb-4 mt-1 text-sm text-linen/80">World English Bible · 66 books · 1,189 chapters</p>
     <Picker/>
+    <p className="mt-3 text-sm text-linen/80">Open any passage to watch a 3D reading, explore, ask questions, study or practise a verse. Selected stories also have films and historical scenes.</p>
     <div className="mt-4 flex flex-wrap gap-2"><Link className="btn-quiet" to="/bible/genesis/1">Genesis 1</Link>
       <Link className="btn-quiet" to="/bible/exodus/16">Exodus 16</Link><Link className="btn-quiet" to="/bible/revelation/22">Revelation 22</Link></div>
     <details className="mt-2"><summary className="cursor-pointer py-3 text-scroll-300">Browse all 66 books</summary>
