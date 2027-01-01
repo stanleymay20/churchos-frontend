@@ -81,3 +81,9 @@ stick. Use the panel buttons. Is it comfortable after three minutes? Stop at onc
 2. With permission, ask “How did you forgive your brothers?” Check the transcript, correct a word, enable **Speak the reply aloud** and tap **Ask**. Listen through the phone speaker and headphones. Check that only the actor’s line plays. Stop the voice, play **Hear study guide** and check Genesis 50. Try **Why?** and **Ask King Saul**. Check that the portrait changes without the camp advancing.
 3. Speak “Read John chapter three verse sixteen”. Test silence, cancellation, a rejected local speech pack, switching apps and ending the conversation while listening or speaking. Verify the microphone indicator clears, playback stops and no late reply appears when you return.
 4. Repeat in portrait and landscape with the keyboard open. Compare loading time and heat after switching speakers ten times. Record device, browser, language, playback route and outcome. Keep private questions out of reports.
+
+## Chapter reader and presentation
+
+1. On a phone choose Psalms, chapter 119, verse 105. Verify the section heading and the highlighted verse. Start and interrupt the local voice, practise the verse, then open Present. Try the timed slides, a Bluetooth clicker and a landscape projector. Stop playback on a tab change.
+2. Check Acts 8:37 and Romans 16:27. Read the notes and verify the link back to Romans 14:26. On slow data open a chapter in a fresh tab. Confirm a single book loads.
+3. At /learn/manna choose a response and a level. Watch the quail land. Pause and choose Visit camp. Return at the same movie time. Confirm intelligible speech, no overlap, stable controls and no overheating after repeat visits.

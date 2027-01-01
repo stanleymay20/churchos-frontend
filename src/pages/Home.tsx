@@ -20,7 +20,7 @@ const Home: React.FC = () => (
       <div>
         <h1 className="text-3xl leading-tight sm:text-4xl">The Morning They Said Enough</h1>
         <p className="mt-4 max-w-prose text-lg text-linen/85">Walk into a busy workshop at Sinai. Watch the people, offer them something, and find out why they turn it down.</p>
-        <div className="mt-6 flex flex-wrap gap-3"><Link to="/episodes/enough" className="btn">Enter the camp</Link><Link to="/holy-land/tabernacle" className="btn-quiet">Walk the finished Tabernacle</Link></div>
+        <div className="mt-6 flex flex-wrap gap-3"><Link to="/episodes/enough" className="btn">Enter the camp</Link><Link to="/holy-land/tabernacle" className="btn-quiet">Walk the finished Tabernacle</Link><Link className="btn-quiet" to="/bible">Read all 66 books</Link></div>
       </div>
       <img src="/morning.jpg" width="960" height="460" alt="A craftswoman and her loom under a goat-hair awning in the camp at Sinai" className="rounded-2xl" />
     </section>

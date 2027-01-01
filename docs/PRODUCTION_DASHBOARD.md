@@ -14,8 +14,12 @@ Made by `npm run status`. Do not edit. Counts come from the code. **Playable doe
 
 | Built | |
 |---|---|
-| Unit tests | 87 |
-| Browser tests | 39 |
+| Books in the reader | 66 |
+| Chapters with reading, local voice support and presentation | 1189 |
+| Main-text verses | 31098 |
+| Publisher variants | 4 plus the alternate numbering of Romans 16:25–27 |
+| Unit tests | 91 |
+| Browser tests | 44 |
 | Checked lesson verses | 614 (World English Bible) |
 | Spoken lines in Episode One | 83 |
 | Story events | 5 |

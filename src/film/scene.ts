@@ -1,3 +1,4 @@
+import { quailFlight } from './quail';
 import * as THREE from 'three';
 import { loadBody, Person } from '../people/person';
 import { loadEnvironment } from '../xr/assets';
@@ -44,7 +45,8 @@ export async function makeFilm(host: HTMLElement) {
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 120 });
   sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.025;
-  scene.add(land.setting, camp.group, sun, ambient);
+  const birds = quailFlight();
+  scene.add(land.setting, camp.group, sun, ambient, birds.group);
   const actors = { noa: new Person(mother, undefined, 5), elon: new Person(father, undefined, 6), gran: new Person(grandmother, undefined, 7) };
   const gatherers = ['#57483a', '#8e5446', '#885e3e', '#49595a', '#7a6556'].map((tunic, i) => {
     const p = new Person(i % 2 ? man : woman, { tunic, scarf: i % 2 ? '#f5ead4' : '#714d37', sash: '#443024' }, i + 21);
@@ -84,6 +86,7 @@ export async function makeFilm(host: HTMLElement) {
       camp.carry(-1); lastFood = food;
     }
     camp.update(t, jump ? 1 : dt);
+    birds.draw(t,reduced);
     gatherers.forEach((bowl, i) => {
       const p = bowl.p;
       p.object.visible = field || (t >= 129 && t < 134.5 && i < 2);
@@ -141,7 +144,7 @@ export async function makeFilm(host: HTMLElement) {
         eye.set(9 - 5*s, 8 - 3*s, 23 - 7*s); aim.set(0, 0.8, 1);
         break;
       }
-      case 'camp': eye.set(-5 + 2*u, 2.5, 9); aim.set(0, 1.3, 2); break;
+      case 'camp': eye.set(-1.84+.16*u,.32,7.27-.47*u); aim.set(-2,.07+.22*(1-u),6.01); break;
       case 'hearth': eye.set(3.55, 0.58 + 0.5*u, 5.85); aim.set(2.55, 0.43, 4.25); break;
       case 'field':
         if (t >= 41 && t < 45) {

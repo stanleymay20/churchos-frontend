@@ -1,5 +1,9 @@
 # Handover
 
+**1 January 2027 · Bible reader, chapter presentation and Exodus 16**
+
+The requested scope now includes every chapter and verse. Continue on the current phone preview branch. Read [Chapter coverage](CHAPTER_COVERAGE.md) first. The reader covers all 66 books of the pinned WEB edition with explicit notes where numbering or manuscripts differ. Use `/chapters/coverage.json` to distinguish text availability from future production. Start at `/learn/manna` for the first four-level family study. Pause the film, visit the camp, then return to the same point. Only the Exodus 16 short film is available. The scene and film still need physical-device review. No theology, history or release approval has been inferred.
+
 **31 December 2026 · Ask a character**
 
 The phone preview now has opt-in English dictation, editable transcripts, spoken verse lookup, device narration and 3D portraits in the paused manna dialogue. Try Joseph on forgiveness, compare Saul, and meet Peter on both sides of the denial. See [Questions in the camp](CHARACTER_QUESTIONS.md). Matching is scripted. Review on a physical phone, expert review and open-ended questions beyond the authored material remain outstanding. Check the CI result against the current commit.

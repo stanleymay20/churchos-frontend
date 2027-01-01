@@ -1,3 +1,4 @@
+import { filmEntry, timeParam } from '../bible/manna';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowLeft, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
@@ -12,9 +13,11 @@ const clamp = (t: number) => Math.min(film.duration, Math.max(0, t));
 
 export default function MannaFilm() {
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage>(), audio = useRef<HTMLAudioElement>(null);
-  const position = useRef(0), session = useRef(0), book = useRef<HTMLDialogElement>(null);
+  const params = new URLSearchParams(window.location.search);
+  const entry = timeParam(params.get('t')) ?? filmEntry(Number(params.get('from')));
+  const position = useRef(entry), session = useRef(0), book = useRef<HTMLDialogElement>(null);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false);
-  const [time, setTime] = useState(0), [started, setStarted] = useState(false), [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(entry), [started, setStarted] = useState(false), [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false), [silent, setSilent] = useState(false), [muted, setMuted] = useState(false);
   const [error, setError] = useState(false), [cc, setCC] = useState(true), [controls, setControls] = useState(true);
   const hide = useRef<number>();
@@ -56,7 +59,7 @@ export default function MannaFilm() {
     const player = audio.current, generation = session;
     makeFilm(host.current!).then(result => {
       if (!live) { result?.dispose(); return; }
-      if (result) { stage.current = result; setReady(true); }
+      if (result) { stage.current = result; result.draw(position.current); setReady(true); }
     }).catch(() => { if (live) setFailed(true); });
     const away = () => { if (document.hidden) pause(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !book.current?.open) pause(); };
@@ -141,19 +144,21 @@ export default function MannaFilm() {
         <p className="mt-3 max-w-lg text-linen/90">{failed ? 'Try reloading, or read the whole chapter below.' : error ?
           'Retry the recording or continue with captions.' : ended ?
           'Why did the bread spoil one morning and keep the next?' :
-          'One family, two mornings and the same jar. A dramatisation with an imagined family and recorded dialogue.'}</p>
+          'If you had only enough for today, would you keep a handful for tomorrow? Watch one imagined family face that choice.'}</p>
         <div className="mt-5 flex flex-wrap gap-3">
           {!failed && <button className="btn gap-2" disabled={!ready} onClick={() => start(error ? false : silent)}>
-            <Play size={18} fill="currentColor" aria-hidden />{!ready ? 'Preparing the film…' : error ? 'Retry sound' : ended ? 'Watch again' : 'Play film'}
+            <Play size={18} fill="currentColor" aria-hidden />{!ready ? 'Preparing the film…' : error ? 'Retry sound' : ended ? 'Watch again' : entry ? 'Play from '+stamp(entry) : 'Play film'}
           </button>}
           {error && <button className="btn-quiet" onClick={() => start(true)}>Continue with captions</button>}
           <button className="btn-quiet" onClick={read}>Read Exodus 16</button>
+          {ended && <Link className="btn-quiet" to="/learn/manna">Study and apply</Link>}
           {ended && <Link className="btn-quiet" to="/episodes/manna">Explore in 3D</Link>}
         </div>
       </div>
     </div>}
     {(visible || ended || !started || error) && <header className="movie-top">
       <Link to="/episodes/manna" className="hud grid h-11 w-11 shrink-0 place-items-center" aria-label="Back to the episode"><ArrowLeft size={20}/></Link>
+      {started && !playing && !ended && !error && <Link className="btn-quiet bg-ink px-3 text-sm" to={'/episodes/manna?resume='+time.toFixed(2)}>Visit camp</Link>}
       {started && !ended && !error && <div className="text-right text-sm"><strong>{section.title}</strong><p className="text-scroll-300">{section.reference}</p></div>}
     </header>}
     <dialog ref={book} className="film-book" aria-label="Read Exodus 16">

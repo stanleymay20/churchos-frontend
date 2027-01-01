@@ -13,3 +13,4 @@ playwright-report/
 __pycache__/
 
 /public/reading-web-1.json
+/public/chapters/

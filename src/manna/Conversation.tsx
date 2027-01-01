@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { resolve } from '../bible/catalog';
 import { Portrait, Performance } from './Portrait';
 import { isWitness, moment, otherMoment, witnessNames, Witness } from './witnesses';
 import { Mic, Square, Volume2 } from 'lucide-react';
@@ -154,7 +156,7 @@ export function Conversation({ initial, day, sound, close }: Props) {
             {response.refs.map(r => <details key={r}><summary className="cursor-pointer py-3 text-scroll-300">Read {r}</summary><Scripture reference={r}/></details>)}
           </>}
           {notice && <p className="my-2 text-scroll-300">{notice}</p>}
-          {readings.map(r => <p className="mb-3" key={r.reference}><strong>{r.reference}</strong> {r.text}</p>)}
+          {readings.map(r => <p className="mb-3" key={r.reference}><Link className="font-bold text-scroll-300 underline" to={resolve(r.reference) || '/bible'}>{r.reference}</Link> {r.text}</p>)}
         </div>
         {response && !response.refs.length && <button className="btn-quiet my-2" onClick={() => search(last)}>Find matching verses</button>}
         <div className="flex flex-wrap gap-2">

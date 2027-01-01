@@ -1,3 +1,4 @@
+import { alternative, variant } from '../bible/catalog';
 export type Index = Record<string, Record<string, string>>;
 export type Reading = { reference: string; text: string };
 let request: Promise<Index> | undefined;
@@ -22,9 +23,12 @@ export function lookup(index: Index, input: string): Reading[] {
     if (!book || b < a || b-a >= 30) return [];
     const result = [];
     for (let n = a; n <= b; n++) {
-      const key = Number(chapter) + ':' + n, text = index[book][key];
-      if (!text) return [];
-      result.push({reference: book + ' ' + key, text});
+      const key = Number(chapter) + ':' + n, reference = book + ' ' + key;
+      const text = index[book][key], alias = alternative(reference), note = variant(reference);
+      if (text) result.push({reference, text});
+      else if (alias && index.Romans['14:'+alias]) result.push({reference,text:'Alternate numbering. See Romans 14:'+alias+' in this edition. '+index.Romans['14:'+alias]});
+      else if (note && key in index[book]) result.push({reference,text:'Manuscript variant from the World English Bible Updated footnote. '+note.reading});
+      else return [];
     }
     return result;
   }

@@ -15,6 +15,8 @@ const MannaPage = lazy(() => import('./pages/MannaPage'));
 const MannaRead = lazy(() => import('./pages/MannaRead'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const MannaStudy = lazy(() => import('./pages/MannaStudy'));
+const Reader = lazy(() => import('./bible/Reader'));
 const BiblePath = lazy(() => import('./pages/BiblePath'));
 const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 const HolyLandScene = lazy(() => import('./components/HolyLandScene'));
@@ -35,6 +37,7 @@ const App: React.FC = () => (
       <Route path="holy-land" element={<HolyLandScene />} />
       <Route path="holy-land/tabernacle" element={<TabernaclePage />} />
       <Route path="learn/tabernacle" element={<LessonPage />} />
+      <Route path="learn/manna" element={<MannaStudy />} />
       <Route path="learn/enough" element={<StudyPage />} />
       <Route path="learn/tabernacle/:id" element={<StudyPage />} />
       <Route path="learn/review" element={<ReviewPage />} />
@@ -43,6 +46,7 @@ const App: React.FC = () => (
       <Route path="episodes/manna" element={<MannaPage />} />
       <Route path="episodes/manna/read" element={<MannaRead />} />
       <Route path="bible" element={<BiblePath />} />
+      <Route path="bible/:book/:chapter/:verse?" element={<Reader />} />
       <Route path="learn/memory" element={<MemoryPage />} />
       <Route path="sign-in" element={<SignIn />} />
       <Route path="dashboard" element={<Guard permission="view_prophecies"><ScrollDashboard /></Guard>} />

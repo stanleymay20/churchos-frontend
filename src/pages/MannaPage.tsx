@@ -1,3 +1,4 @@
+import { timeParam } from '../bible/manna';
 import { Conversation } from '../manna/Conversation';
 import type { Speaker } from '../manna/questions';
 import { VisitControls, CheckSpeech, Reply } from '../components/VisitControls';
@@ -21,6 +22,8 @@ type Sheet = null | 'menu' | 'happened' | 'scripture' | 'reflect' | 'help';
 
 const MannaPage: React.FC = () => {
   const host = useRef<HTMLDivElement>(null), engine = useRef<MannaEngine | null>(null), closer = useRef<HTMLButtonElement>(null);
+  const params = new URLSearchParams(window.location.search);
+  const talk = params.get('talk'), resume = timeParam(params.get('resume'));
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
   const [audio, setAudio] = useState<AudioStatus>('off');
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading'), [why, setWhy] = useState(''), [view, setView] = useState<View>(EMPTY), [fade, setFade] = useState<string | null>(null), [entered, setEntered] = useState(false);
@@ -37,7 +40,7 @@ const MannaPage: React.FC = () => {
   useEffect(() => { if (sheet) closer.current?.focus(); else if (entered) host.current?.focus({ preventScroll: true }); }, [sheet, entered]);
   useEffect(() => { if (!entered) return undefined; const t = setTimeout(() => setHint(false), 14000); return () => clearTimeout(t); }, [entered]);
   useEffect(() => { const key = (e: KeyboardEvent) => { if (speaker || e.key !== 'Escape' || !entered) return; if (asking) setAsking(false); else setSheet(sheet ? null : 'menu'); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [entered, asking, sheet, speaker]);
-  const e = engine.current, enter = (on: boolean) => { setSound(on); e?.setSound(on); setEntered(true); }, about = view.deeds.some(d => d === 'measure' || d === 'eat' || d === 'keep' || d === 'prepare') ? 'omer' : view.scoops > 0 || view.deeds.includes('gather') ? 'manna' : undefined;
+  const e = engine.current, enter = (on: boolean) => { setSound(on); e?.setSound(on); setEntered(true); if (talk==='noa' || talk==='gran') setSpeaker(talk); }, about = view.deeds.some(d => d === 'measure' || d === 'eat' || d === 'keep' || d === 'prepare') ? 'omer' : view.scoops > 0 || view.deeds.includes('gather') ? 'manna' : undefined;
   const ours = view.outcomes.filter(o => o.basis !== 'direct'), recorded = view.outcomes.filter(o => o.basis === 'direct'), unique = (l: typeof ours) => l.filter((o, i) => l.findIndex(q => q.tells === o.tells) === i);
 
   if (status === 'failed') return <div className="page"><h1 className="text-2xl">The 3D world could not open</h1><p className="mt-2 max-w-prose">{why} You can still read the whole story.</p><Link className="btn mt-4" to="/episodes/manna/read">Read it instead</Link></div>;
@@ -46,14 +49,16 @@ const MannaPage: React.FC = () => {
       <div ref={host} tabIndex={entered ? 0 : -1} role="application" aria-label="A camp in the wilderness. Move with W A S D or the arrow keys. Press E to use what is in front of you and T to speak to someone." className="absolute inset-0 outline-none" />
       {!entered && <div className="absolute inset-0 overflow-y-auto bg-gradient-to-t from-ink via-ink/70 to-ink/30"><div className="flex min-h-full flex-col justify-end p-6 sm:p-10">
         <Link to="/bible" className="mb-auto inline-flex min-h-[44px] w-fit items-center gap-2 text-linen"><ArrowLeft className="h-5 w-5" aria-hidden /> Genesis to Revelation</Link>
-        <p className="text-scroll-300">The wilderness of Sin. From Exodus 16</p><h1 className="mt-1 max-w-2xl text-4xl sm:text-5xl">The Bread of the Morning</h1><p className="mt-3 max-w-xl text-lg">There is enough for today. Would you keep some for tomorrow?</p>
+        <p className="text-scroll-300">The wilderness of Sin. From Exodus 16</p><h1 className="mt-1 max-w-2xl text-4xl sm:text-5xl">The Bread of the Morning</h1>{(talk==='noa' || talk==='gran') && <p className="mt-2 text-scroll-300">Enter to speak with {talk==='gran'?'Grandmother':'Noa'}.</p>}<p className="mt-3 max-w-xl text-lg">There is enough for today. Would you keep some for tomorrow?</p>
         <p className="mt-3 max-w-xl text-sm text-linen/85">What you choose matters here. What follows is what Exodus records, unless we say otherwise. The family is invented. It is not yet reviewed by a theologian.</p>
-        <Link className="btn-quiet mt-5 w-fit gap-2" to="/episodes/manna/watch"><Play size={17} fill="currentColor" aria-hidden /> Watch as a movie <span className="text-sm text-scroll-300">2:38</span></Link>
+        <div className="mt-4 flex flex-wrap gap-2"><Link className="btn-quiet" to="/learn/manna">Study and apply</Link><Link className="btn-quiet" to="/bible/exodus/16">Read Exodus 16</Link></div>
+        <Link className="btn-quiet mt-3 w-fit gap-2" to="/episodes/manna/watch"><Play size={17} fill="currentColor" aria-hidden /> Watch as a movie <span className="text-sm text-scroll-300">2:38</span></Link>
         <div className="mt-3 flex flex-wrap gap-3" role={status === 'ready' ? undefined : 'status'}>{status === 'ready' ? <><button type="button" className="btn px-6 text-lg" onClick={() => enter(true)}>Enter</button><button type="button" className="btn-quiet px-5" onClick={() => enter(false)}>Enter without sound</button><CheckSpeech engine={e} audio={audio} /></> : <p>The camp is still asleep…</p>}</div></div></div>}
 
       {entered && view.session === 'none' && <>
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3" style={{ paddingTop: 'max(.75rem, env(safe-area-inset-top))' }}><Button label="Menu" onClick={() => setSheet('menu')}><Menu className="h-5 w-5" aria-hidden /></Button><p className="hud px-3 py-2 text-sm">{DAY[view.day]}</p>
           <div className="flex gap-2"><Button label={audio === 'retry' ? 'Mute and use captions' : sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => { e?.setSound(!sound); setSound(!sound); }}>{sound && audio !== 'retry' ? <Volume2 className="h-5 w-5" aria-hidden /> : <VolumeX className="h-5 w-5" aria-hidden />}</Button><Button label={paused ? 'Continue' : 'Pause'} onClick={() => setPaused(!paused)}>{paused ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}</Button></div></div>
+        {resume!==undefined && !sheet && !asking && <Link className="hud absolute left-3 top-16 z-10 inline-flex min-h-[44px] items-center gap-1 px-3 text-sm text-scroll-300" to={'/episodes/manna/watch?t='+resume}><Play size={15} aria-hidden/>Return to film</Link>}
         {!paused && !sheet && !asking && <VisitControls engine={e} audio={audio} walking={view.walking}
           talking={Boolean(view.neighbour || view.engaged || view.caption || asking)}
           close={() => setAsking(false)} />}
@@ -82,7 +87,7 @@ const MannaPage: React.FC = () => {
         <div className="flex justify-between">{sheet !== 'menu' ? <button type="button" className="btn-quiet" onClick={() => setSheet('menu')}><ArrowLeft className="h-5 w-5" aria-hidden /> Menu</button> : <span />}<button ref={closer} type="button" className="btn-quiet px-3" aria-label="Back to the camp" onClick={() => setSheet(null)}><X className="h-5 w-5" aria-hidden /></button></div>
         {sheet === 'menu' && <><h2 className="mt-4 text-3xl">The Bread of the Morning</h2><div className="mt-6 grid gap-2 sm:grid-cols-2"><button type="button" className="btn" onClick={() => setSheet(null)}>Continue</button><button type="button" className="btn-quiet" onClick={() => { setSheet(null); setPaused(false); setSound(true); e?.setSound(true); e?.pause(false); e?.retrySound(); }}>Replay voice</button><button type="button" className="btn-quiet" onClick={() => setSheet('happened')}>What has happened</button><button type="button" className="btn-quiet" onClick={() => setSheet('scripture')}>Scripture</button><button type="button" className="btn-quiet" onClick={() => setSheet('reflect')}>Reflect or pray</button>
           <button type="button" className="btn-quiet" aria-pressed={captions} onClick={() => setCaptions(!captions)}>Captions {captions ? 'on' : 'off'}</button><button type="button" className="btn-quiet" onClick={() => { setSheet(null); setProof(null); e?.replay(); }}>Begin again, and choose differently</button>{vr && <button type="button" className="btn-quiet" onClick={() => { setSheet(null); setPaused(false); e?.enterVR().catch(() => setNote('The headset session could not start. Check that the headset is connected and allowed.')); }}>Enter VR</button>}
-          <button type="button" className="btn-quiet" onClick={() => setSheet('help')}>Help</button><Link className="btn-quiet" to="/episodes/manna/read">Read it instead</Link><Link className="btn-quiet" to="/bible">Leave</Link></div></>}
+          <button type="button" className="btn-quiet" onClick={() => setSheet('help')}>Help</button><Link className="btn-quiet" to="/episodes/manna/read">Read it instead</Link><Link className="btn-quiet" to="/learn/manna">Study and apply</Link><Link className="btn-quiet" to="/bible">Leave</Link></div></>}
         {sheet === 'happened' && <><h2 className="mt-4 text-3xl">What has happened</h2>{!view.chose.length ? <p className="mt-2">Nothing yet. Go outside and look.</p> : <><h3 className="mt-6 text-xl">What you did</h3><p>{view.chose.join('. ')}.</p>
           <h3 className="mt-6 text-xl">What Exodus records</h3><ul className="mt-1 list-disc space-y-2 pl-5">{unique(recorded).map(o => <li key={o.tells}>{o.tells} <span className="text-linen/80">({o.references.join('; ')})</span></li>)}</ul>
           {ours.length > 0 && <><h3 className="mt-6 text-xl">What is ours</h3><ul className="mt-1 list-disc space-y-2 pl-5">{unique(ours).map(o => <li key={o.tells}>{o.tells} <span className="text-linen/80">({BASIS[o.basis]})</span></li>)}</ul></>}

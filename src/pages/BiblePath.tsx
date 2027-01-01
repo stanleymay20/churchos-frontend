@@ -1,3 +1,4 @@
+import { Library } from '../bible/Picker';
 import React from 'react';
 import { Play } from 'lucide-react';
 import { Link } from 'react-router';
@@ -6,7 +7,16 @@ import { periods } from '../data/registry';
 const STATE = { open: 'Open now', next: 'Next', planned: 'Planned' };
 /** One road through Scripture. The path itself is the navigation. */
 const BiblePath: React.FC = () => (
-  <div className="page"><h1 className="text-3xl">Genesis to Revelation</h1><p className="mt-2 max-w-prose text-linen/90">The road ChurchOS is building, one careful scene at a time. {['None is', 'One is', 'Two are', 'Three are', 'Four are', 'Five are'][Math.min(5, periods.flatMap(p => p.places).filter(p => p.state === 'open').length)]} open today.</p>
+  <div className="page"><h1 className="text-3xl">Genesis to Revelation</h1>
+    <Library/>
+    <section className="my-6 max-w-3xl rounded-xl border-l-2 border-scroll-400 bg-scroll-400/5 p-4">
+      <p className="text-sm text-scroll-300">Exodus 16 · Family experience</p>
+      <h2 className="my-2 text-2xl">Will there be enough tomorrow?</h2>
+      <p>What would you do with one meal left before payday and a neighbour who needs help?</p>
+      <Link to="/learn/manna" className="btn mt-3">Start the experience</Link>
+    </section>
+    <h2 className="mt-8 text-2xl">Walk through Scripture</h2>
+    <p className="mt-1 text-linen/80">Three 3D experiences are open. Exodus 16 also has a short film. Other scenes are planned.</p>
     <ol className="relative mt-8 border-l-2 border-scroll-400/50 pl-6">
       {periods.map(p => <li key={p.id} className="mb-10"><span aria-hidden className={`absolute -left-[9px] mt-2 h-4 w-4 rounded-full border-2 border-scroll-400 ${p.places.some(x => x.state === 'open') ? 'bg-scroll-400' : 'bg-ink'}`} />
         <h2 className="text-2xl">{p.name}</h2><p className="text-sm text-linen/80">{p.books}</p>

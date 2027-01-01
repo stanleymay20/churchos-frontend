@@ -6,6 +6,9 @@ const { periods } = load('src/data/registry.ts'), { commands } = load('src/data/
 const places = periods.flatMap(p => p.places.map(x => ({ ...x, period: p.name }))), n = s => places.filter(p => p.state === s).length;
 const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]);
 const count = (dir, end) => walk(dir).filter(f => f.endsWith(end)).reduce((s, f) => s + (read(f).match(/^\s*test\(/gm) || []).length, 0);
+const books = JSON.parse(read('src/bible/books.json'));
+const notes = Object.keys(JSON.parse(read('src/bible/variants.json'))).length;
+const sizes = books.flatMap(book => book.counts);
 const text = `# Production dashboard
 
 Made by \`npm run status\`. Do not edit. Counts come from the code. **Playable does not mean reviewed, approved or released.**
@@ -22,6 +25,10 @@ Made by \`npm run status\`. Do not edit. Counts come from the code. **Playable d
 
 | Built | |
 |---|---|
+| Books in the reader | ${books.length} |
+| Chapters with reading, local voice support and presentation | ${sizes.length} |
+| Main-text verses | ${sizes.reduce((a,b)=>a+b,0)-notes-1} |
+| Publisher variants | ${notes} plus the alternate numbering of Romans 16:25–27 |
 | Unit tests | ${count('src', '.test.ts') + count('src', '.test.tsx')} |
 | Browser tests | ${count('e2e', '.spec.ts')} |
 | Checked lesson verses | ${Object.keys(JSON.parse(read('src/data/scripture.web.json')).verses).length} (World English Bible) |

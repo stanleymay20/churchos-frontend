@@ -1,26 +1,55 @@
-// Optional verse lookup is fetched only on demand. Build from the same
-// pinned edition as the lesson excerpts, without committing a second copy.
+// Canonical order and per-chapter boundaries are pinned independently in
+// books.json from world-english-bible@1.0.1/verse-counts.ts. Never fill gaps.
 const fs = require('fs'), path = require('path');
 const dir = path.join(path.dirname(require.resolve('world-english-bible/package.json')), 'json');
-const index = {};
-const labels = { songofsolomon: 'Song of Solomon' };
-for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
-  const name = file.slice(0, -5);
-  const title = labels[name] || name.replace(/^(\d?)([a-z])/, (_, number, first) => (number ? number + ' ' : '') + first.toUpperCase());
-  const book = index[title] = {};
-  for (const {chapterNumber: c, verseNumber: v, value} of JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))) {
-    if (!c || !v || !value) continue;
-    const id = c + ':' + v;
-    book[id] = (book[id] || '') + value;
+const books = require('../src/bible/books.json');
+const notes = require('../src/bible/variants.json');
+const index = {}, missing = [], register = [];
+const folder = path.join(__dirname, '../public/chapters');
+fs.mkdirSync(folder,{recursive:true});
+let textCount = 0, headings = 0;
+for (const {title,id,counts} of books) {
+  const name = title.toLowerCase().replace(/ /g,'');
+  const book = index[title] = {}, titles = {};
+  let heading = [];
+  for (const {type,chapterNumber:c, verseNumber:v, value} of JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8'))) {
+    if (!value) continue;
+    if (type === 'header') { heading.push(value); headings++; continue; }
+    if (!c || !v || !counts[c-1] || v > counts[c-1]) throw Error('Unexpected text in '+title+' '+c+':'+v);
+    if (heading.length && value.trim()) { (titles[c] ||= {})[v] = heading.join(' '); heading = []; }
+    const key = c+':'+v;
+    book[key] = (book[key] || '') + value;
   }
-  for (const id of Object.keys(book)) book[id] = book[id].replace(/\s+/g, ' ').trim();
-  if (!book['1:1']) throw Error('Missing opening verse for ' + title);
+  if (heading.length) throw Error('Unattached heading in '+title);
+  const chapters = counts.map((length,i) => {
+    const c = i+1, verses = [];
+    for (let v=1; v<=length; v++) {
+      const key = c+':'+v, ref = title+' '+key;
+      if (!(key in book)) throw Error('Missing '+ref);
+      const text = book[key] = book[key].replace(/\s+/g,' ').trim();
+      if (text) textCount++;
+      else {
+        missing.push(ref);
+        if (!notes[ref]?.reading && ref !== 'Romans 16:25') throw Error('Unexplained blank at '+ref);
+      }
+      verses.push(text);
+    }
+    const slug = title.toLowerCase().replace(/ /g,'-');
+    register.push({book:title,chapter:c,route:'/bible/'+slug+'/'+c,first:1,last:length,
+      mainText:verses.filter(Boolean).length,notes:verses.flatMap((v,i)=>v?[]:[i+1]),
+      film:id==='EXO' && c===16, study:id==='EXO' && c===16,
+      relatedScenes:id!=='EXO'?[]:c===16?['manna']:c>=25 && c<=40?['tabernacle',...([35,36].includes(c)?['enough']:[])]:[]});
+    return {heading:titles[c] || {}, verses};
+  });
+  fs.writeFileSync(path.join(folder,id+'.json'),JSON.stringify({title,chapters}));
 }
-if (Object.keys(index).length !== 66) throw Error('Unexpected book count');
+if (Object.keys(index).length!==66 || register.length!==1189 || textCount!==31098 || headings!==138 || missing.length!==5)
+  throw Error('Edition boundaries changed. Review source and footnotes before publishing.');
 const {verses} = require('../src/data/scripture.web.json');
-for (const [ref, text] of Object.entries(verses)) {
+for (const [ref,text] of Object.entries(verses)) {
   const at = ref.lastIndexOf(' ');
-  if (index[ref.slice(0, at)][ref.slice(at+1)] !== text) throw Error('Reading mismatch at ' + ref);
+  if (index[ref.slice(0,at)][ref.slice(at+1)] !== text) throw Error('Reading mismatch at '+ref);
 }
-fs.writeFileSync(path.join(__dirname, '../public/reading-web-1.json'), JSON.stringify(index));
-console.log('Prepared local lookup for 66 books. All lesson excerpts match.');
+fs.writeFileSync(path.join(__dirname,'../public/reading-web-1.json'),JSON.stringify(index));
+fs.writeFileSync(path.join(folder,'coverage.json'),JSON.stringify({edition:'world-english-bible@1.0.1',textCount,missing,register}));
+console.log(register.length+' chapters, '+textCount+' main-text verses, '+headings+' headings. All lesson excerpts match. Edition notes: '+missing.join(', '));
